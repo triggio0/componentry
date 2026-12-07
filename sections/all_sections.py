@@ -1,6 +1,6 @@
 from .base import Section
-from .resistor import Resistor
-from .capacitor import Capacitor
+from .component_classes.resistor import Resistor
+from .component_classes.capacitor import Capacitor
 
 CLASS_NAMES = {
     "res": Resistor,

@@ -1,36 +1,16 @@
 import curses
-import tomllib
-from pathlib import Path
 from rendering.helpers import draw_2d, safe_addstr
 from database import Database
 from graphics.palette import Color
-
-LARGE_WORDS_PATH = Path(__file__).resolve().parent.parent / "graphics" / "large_words.toml"
-COMPONENTS_ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "components_art.toml"
-
-BACKSPACE_KEYS = (curses.KEY_BACKSPACE, 127, 8)
-ENTER_KEYS = (10, 13, curses.KEY_ENTER)
-
-def load_large_words():
-    with open(LARGE_WORDS_PATH, "rb") as f:
-        return tomllib.load(f)
-LARGE_WORDS = load_large_words()
-
-def load_components_art():
-    with open(COMPONENTS_ART_PATH, "rb") as f:
-        return tomllib.load(f)
-COMPONENTS_ART = load_components_art()
-
-
-class Pages:
-    def __init__(self, tuple):
-        self.left, self.right = tuple
-        self.h, self.w = self.left.getmaxyx()
-
+from .helpers import format_entries, LARGE_WORDS, COMPONENTS_ART, Pages
+import logging
 
 
 
 class Section:
+    BACKSPACE_KEYS = (curses.KEY_BACKSPACE, 127, 8)
+    ENTER_KEYS = (10, 13, curses.KEY_ENTER)
+
     def __init__(self, key: str, database: Database, pages: Pages):
         self.key = key
         self.database = database
@@ -38,14 +18,13 @@ class Section:
         self.large_word = LARGE_WORDS[key]
         self.component_art = COMPONENTS_ART[key]
 
-        self.rows = []      # list of tuples/dicts from the database
+        # self.rows = []      # list of tuples/dicts from the database
         self.columns = []   # (header, min width, priority (1 is highest)) - order is as visualized
         self.selected_entry = 0
+        self.last_selected_entry = 1
         self.selected_col = ""
         self._last_col = ""
         self.scroll = 0
-
-        self.table_h, self.table_w, self.table_y, self.table_x = 0, 0, 0, 0
 
         # input for update()
         self.scroll_command = 0     # +1/-1 scroll down/up, 0 do nothing
@@ -75,20 +54,7 @@ class Section:
                 raise Exception(f"column names do not correspond to database values for section {self.key}")
         except KeyError: pass
 
-
-    def draw(self, pages: Pages):
-        self._generate_table_sizing(pages.right)
-        self._generate_searchbar_sizing(pages.right)
-        self.update()
-        pages.left.erase()
-        pages.right.erase()
-        self.draw_title(pages.left)
-        self.draw_art(pages.left)
-        self.draw_left_extras(pages.left)
-        self.draw_searchbar(pages.right)
-        self.draw_table(pages.right)
-        self.dirty = False
-
+# ___ KEYPRESSES __________________________________________
     def handle_keypress(self, keypress):
         if keypress == -1:      # no input: don't force a redraw
             return
@@ -99,13 +65,13 @@ class Section:
         self.dirty = True
 
     def _handle_typing_key(self, key):
-        if key in BACKSPACE_KEYS:
+        if key in self.BACKSPACE_KEYS:
             self.searchbar_buffer = self.searchbar_buffer[:-1]
         elif key == 27: # esc
             self.typing = False
             self.searchbar_buffer = ""
             self.selected_entry = 0
-        elif key in ENTER_KEYS:
+        elif key in self.ENTER_KEYS:
             self.typing = False
             self.selected_entry = 0
         elif 32 <= key <= 126:
@@ -125,16 +91,10 @@ class Section:
             self.select_col_command = -1
         elif key == curses.KEY_RIGHT:
             self.select_col_command = 1
-        elif key in ENTER_KEYS:
+        elif key in self.ENTER_KEYS:
             self.enter = True
 
-
-    def draw_title(self, win):
-        lage_section_name_lines = self.large_word["text"].splitlines()
-        # large_word_h, large_word_w = (len(lage_section_name_lines), len(lage_section_name_lines[0]))
-        large_word_y, large_word_x = (1, 1)
-        draw_2d(win, large_word_y, large_word_x, lage_section_name_lines)
-
+# ___ SIZING FOR DRAWS ____________________________________
     def _generate_table_sizing(self, page):
         UPPER_BORDER, LOWER_BORDER, SIDES_BORDER = (5, 1, 3)
         page_h, page_w = page.getmaxyx()
@@ -147,45 +107,29 @@ class Section:
         self.searchbar_h, self.searchbar_w = (HEIGHT, page_w - 2*SIDES_BORDER)
         self.searchbar_y, self.searchbar_x = (UPPER_BORDER, SIDES_BORDER)
 
-    def _get_column_distribution(self, table_width):
-        order_of_importance = sorted(self.columns, key=lambda x: x[2])
+# ___ DRAWING _____________________________________________
+    def draw(self, pages: Pages):
+        self._generate_table_sizing(pages.right)
+        self._generate_searchbar_sizing(pages.right)
+        self.update()
+        pages.left.erase()
+        pages.right.erase()
 
-        available_w = table_width + 1
-        visualized_columns: list[str] = [] 
-        largest_size = 0
-        for column in order_of_importance:
-            cost = column[1] + 1
-            if available_w - cost < 0: break
-            available_w -= cost
-            visualized_columns.append(column[0])
-            if column[1] > largest_size: largest_size = column[1]
+        self.draw_title(pages.left)
+        self.draw_art(pages.left)
+        self.draw_datasheet(pages.left)
+        self.draw_left_extras(pages.left)
+        self.draw_datasheet(pages.left)
 
-        try:
-            to_distribute_each = available_w // len(visualized_columns)
-        except ZeroDivisionError: to_distribute_each = 0
-        extra = available_w - (to_distribute_each * len(visualized_columns))
-        extra_already_assigned = False
+        self.draw_searchbar(pages.right)
+        self.draw_table(pages.right)
+        self.dirty = False
 
-        final_ditrib: list[tuple[str, int]] = [] # (name, width)
-        for column in self.columns:
-            if column[0] not in visualized_columns:
-                continue
-
-            if column[1] == largest_size and not extra_already_assigned:
-                extra_already_assigned = True
-                final_ditrib.append((column[0], column[1] + to_distribute_each + extra))
-            else:
-                final_ditrib.append((column[0], column[1] + to_distribute_each))
-
-        return final_ditrib
-
-    def _fit(self, text, width, ellipsis="..."):
-        text = str(text)
-        if len(text) <= width:
-            return text.ljust(width)
-        if width <= len(ellipsis):
-            return text[:width]
-        return text[:width - len(ellipsis)] + ellipsis
+    def draw_title(self, win):
+        lage_section_name_lines = self.large_word["text"].splitlines()
+        # large_word_h, large_word_w = (len(lage_section_name_lines), len(lage_section_name_lines[0]))
+        large_word_y, large_word_x = (1, 1)
+        draw_2d(win, large_word_y, large_word_x, lage_section_name_lines)
 
     def draw_table(self, win):
         n_entries = len(self.all_entries)
@@ -234,8 +178,62 @@ class Section:
         safe_addstr(win, self.searchbar_y + 1, self.searchbar_x, f" (@)  │{' ' * (text_w + 2)}│")
         safe_addstr(win, self.searchbar_y + 2, self.searchbar_x, f" /    `{'─' * (text_w + 2)}'")
         safe_addstr(win, self.searchbar_y + 1, self.searchbar_x + 8, text, color)
-        
 
+    def draw_datasheet(self, win):
+        SIDES_BORDER, LOWER_BORDER = (2, 4)
+        page_h, page_w = win.getmaxyx()
+
+        # if self.selected_entry != -1:
+        #     self.last_selected_entry = self.selected_entry
+        # if self.all_entries:
+        #     data = self.all_entries[self.last_selected_entry]
+        #     width_for_name = 0
+        #     for name, text in data:
+        #         if len(name) > width_for_name:
+        #             width_for_name = len(name)
+        #     width_for_text = (page_w - 2 * SIDES_BORDER) - width_for_name - 2
+
+
+# ___ LOGIC _______________________________________________
+    def _get_column_distribution(self, table_width):
+        order_of_importance = sorted(self.columns, key=lambda x: x[2])
+
+        available_w = table_width + 1
+        visualized_columns: list[str] = [] 
+        largest_size = 0
+        for column in order_of_importance:
+            cost = column[1] + 1
+            if available_w - cost < 0: break
+            available_w -= cost
+            visualized_columns.append(column[0])
+            if column[1] > largest_size: largest_size = column[1]
+
+        try:
+            to_distribute_each = available_w // len(visualized_columns)
+        except ZeroDivisionError: to_distribute_each = 0
+        extra = available_w - (to_distribute_each * len(visualized_columns))
+        extra_already_assigned = False
+
+        final_ditrib: list[tuple[str, int]] = [] # (name, width)
+        for column in self.columns:
+            if column[0] not in visualized_columns:
+                continue
+
+            if column[1] == largest_size and not extra_already_assigned:
+                extra_already_assigned = True
+                final_ditrib.append((column[0], column[1] + to_distribute_each + extra))
+            else:
+                final_ditrib.append((column[0], column[1] + to_distribute_each))
+
+        return final_ditrib
+
+    def _fit(self, text, width, ellipsis="..."):
+        text = str(text)
+        if len(text) <= width:
+            return text.ljust(width)
+        if width <= len(ellipsis):
+            return text[:width]
+        return text[:width - len(ellipsis)] + ellipsis
 
     def update(self):
         self.header_distrib = self._get_column_distribution(self.table_w)
@@ -248,7 +246,7 @@ class Section:
 
 
         search = self.searchbar_buffer or None
-        self.all_entries = self.format_entries(
+        self.all_entries = format_entries(
             self.database.get_entries(self.key, search, self.sorting_col, self.reversed_sort)
         )
         n = len(self.all_entries)
@@ -298,17 +296,10 @@ class Section:
         self.select_col_command = 0
 
 
-            
-            
-
-        
-
-
-    def format_entries(self, entries): return entries
+    
     def handle_section_keypress(self, keypress): return False
     def draw_art(self, win): ...
     def draw_left_extras(self, win): ...
-
 
 
     # def _draw_component_art(self):

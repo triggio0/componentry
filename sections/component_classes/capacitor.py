@@ -1,5 +1,5 @@
 import curses
-from .base import Section
+from ..base import Section
 
 class Capacitor(Section):
     def __init__(self, key, database, pages):

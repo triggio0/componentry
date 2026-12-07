@@ -3,15 +3,23 @@ import curses
 import os
 from state_machine import Application
 from graphics.palette import init_colors
+import logging
+
+logging.basicConfig(
+    filename="debug.log",
+    level=logging.DEBUG,
+    format="%(filename)s:%(lineno)d %(message)s",
+    force=True,
+)
 
 os.environ.setdefault("ESCDELAY", "25")
 
 def main(stdscr):
+    logging.debug("---------------- start program ----------------")
     try:
         curses.curs_set(0)
     except curses.error:
         pass
-
     
     init_colors()
     app = Application(stdscr)
