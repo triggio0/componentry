@@ -3,22 +3,26 @@ from enum import IntEnum
 
 
 class Color(IntEnum):
-    ROW_EVEN        = 1
-    ROW_ODD         = 2
-    ROW_SELECTED    = 3
-    HEADER          = 4
-    HEADER_SELECTED = 5
-    SEARCH_TEXT     = 6
-    SEARCH_HINT     = 7
+    BASE            = 1
+    DARK            = 2
+    ROW_EVEN        = 3
+    ROW_ODD         = 4
+    ROW_SELECTED    = 5
+    HEADER          = 6
+    HEADER_SELECTED = 7
+    SEARCH_TEXT     = 8
+    SEARCH_HINT     = 9
 
 _PALETTE = {
-    Color.ROW_EVEN:        (-1,  238),
-    Color.ROW_ODD:         (-1,  -1),
-    Color.ROW_SELECTED:    (235, 252),
-    Color.HEADER:          (-1,  -1),
-    Color.HEADER_SELECTED: (235, 252),
-    Color.SEARCH_TEXT:     (-1,  238),
-    Color.SEARCH_HINT:     (240, -1),
+    Color.BASE:             (-1,  -1),
+    Color.DARK:             (240, -1),
+    Color.ROW_EVEN:         (-1,  238),
+    Color.ROW_ODD:          (-1,  -1),
+    Color.ROW_SELECTED:     (235, 252),
+    Color.HEADER:           (-1,  -1),
+    Color.HEADER_SELECTED:  (235, 252),
+    Color.SEARCH_TEXT:      (-1,  238),
+    Color.SEARCH_HINT:      (240, -1),
 }
 
 

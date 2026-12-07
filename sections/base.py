@@ -4,6 +4,8 @@ from database import Database
 from graphics.palette import Color
 from .helpers import format_entries, LARGE_WORDS, COMPONENTS_ART, Pages
 import logging
+import textwrap
+
 
 
 
@@ -31,7 +33,6 @@ class Section:
         self.select_col_command = 0 # +1/-1 next/previous, 0 do nothing
         self.enter = False
         self.typing = False
-        # self.last_keypress = 0
         
 
         # output of update()
@@ -42,8 +43,11 @@ class Section:
         self.SEARCHBAR_TEXT_BASE = "press [s] to search for a component..."
         self.searchbar_buffer = ""
 
-        # self.update()
-
+        # for datasheet
+        self.last_selected_entry = 0
+        self.datasheet_selected = None # None = no line selected, otherwise index of the field
+        self._datasheet_n_fields = 0
+        
 
     def do_checks(self):
         if not self.columns: return
@@ -93,6 +97,10 @@ class Section:
             self.select_col_command = 1
         elif key in self.ENTER_KEYS:
             self.enter = True
+        elif key == 9: # Tab
+            self._move_datasheet_selection(1)
+        elif key == curses.KEY_BTAB: # Shift+Tab
+            self._move_datasheet_selection(-1)
 
 # ___ SIZING FOR DRAWS ____________________________________
     def _generate_table_sizing(self, page):
@@ -180,21 +188,49 @@ class Section:
         safe_addstr(win, self.searchbar_y + 1, self.searchbar_x + 8, text, color)
 
     def draw_datasheet(self, win):
-        SIDES_BORDER, LOWER_BORDER = (2, 4)
+        SIDES_BORDER, LOWER_BORDER = (15, 6)
+        DATASHEET_FILLER = '_'
         page_h, page_w = win.getmaxyx()
+        width = page_w - 2 * SIDES_BORDER
+        if width < 12:
+            return
 
-        # if self.selected_entry != -1:
-        #     self.last_selected_entry = self.selected_entry
-        # if self.all_entries:
-        #     data = self.all_entries[self.last_selected_entry]
-        #     width_for_name = 0
-        #     for name, text in data:
-        #         if len(name) > width_for_name:
-        #             width_for_name = len(name)
-        #     width_for_text = (page_w - 2 * SIDES_BORDER) - width_for_name - 2
+        entry = self._datasheet_entry()
+        if entry is None:
+            self._datasheet_n_fields = 0
+            return
+
+        self._datasheet_n_fields = len(entry)
+        if self.datasheet_selected is not None:
+            self.datasheet_selected = min(self.datasheet_selected, len(entry) - 1)
+        sel = self.datasheet_selected
+
+        lines = self._layout_datasheet(entry, width)
+
+        # anchored to the bottom of the page; grows upwards
+        y = page_h - LOWER_BORDER - len(lines)
+        x = SIDES_BORDER
+
+        for idx, key, chunk in lines:
+            if y >= 1:  # don't draw over the title row
+                if sel is None:
+                    text_color, filler_color = Color.BASE, Color.DARK
+                else:
+                    text_color = filler_color = Color.BASE if idx == sel else Color.DARK
+
+                if key:  # first line of a field: key ____ value
+                    filler_w = max(0, width - len(key) - len(chunk) - 2)
+                    filler = " " + DATASHEET_FILLER * filler_w + " "
+                    safe_addstr(win, y, x, key, text_color)
+                    safe_addstr(win, y, x + len(key), filler, filler_color)
+                    safe_addstr(win, y, x + len(key) + len(filler), chunk, text_color)
+                else:    # continuation line: just the value, still right-aligned
+                    safe_addstr(win, y, x + width - len(chunk), chunk, text_color)
+            y += 1
 
 
-# ___ LOGIC _______________________________________________
+
+# ___ LOGIC / HELPERS _____________________________________
     def _get_column_distribution(self, table_width):
         order_of_importance = sorted(self.columns, key=lambda x: x[2])
 
@@ -234,6 +270,40 @@ class Section:
         if width <= len(ellipsis):
             return text[:width]
         return text[:width - len(ellipsis)] + ellipsis
+
+    def _datasheet_entry(self):
+        """The entry to show: the one selected in the table, or the last one that was
+        (so the datasheet doesn't vanish while the cursor is on the header/searchbar)."""
+        n = len(self.all_entries)
+        if n == 0:
+            return None
+        if self.selected_entry != -1:
+            self.last_selected_entry = self.selected_entry
+        self.last_selected_entry = max(0, min(self.last_selected_entry, n - 1))
+        return self.all_entries[self.last_selected_entry]
+
+    def _layout_datasheet(self, entry, width):
+        """Returns a list of visual lines: (field_index, key, value_chunk).
+        key is "" on continuation lines of a wrapped value."""
+        DATASHEET_MIN_FILLER = 3
+        lines = []
+        for idx, (key, value) in enumerate(entry.items()):
+            key = str(key)
+            text = str(value).strip() or "—"
+            value_w = max(8, width - len(key) - 2 - DATASHEET_MIN_FILLER)
+            chunks = textwrap.wrap(text, value_w) or ["—"]
+            for n, chunk in enumerate(chunks):
+                lines.append((idx, key if n == 0 else "", chunk))
+        return lines
+
+    def _move_datasheet_selection(self, step):
+        """Cycles: no selection -> field 0 -> field 1 -> ... -> no selection."""
+        n = self._datasheet_n_fields
+        if n == 0:
+            return
+        pos = 0 if self.datasheet_selected is None else self.datasheet_selected + 1
+        pos = (pos + step) % (n + 1)
+        self.datasheet_selected = None if pos == 0 else pos - 1
 
     def update(self):
         self.header_distrib = self._get_column_distribution(self.table_w)
