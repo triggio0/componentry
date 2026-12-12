@@ -1,5 +1,6 @@
 import curses
 from rendering.book_composition import generate_book_window, generate_tabs_window, generate_pages_windows, draw_book, draw_tabs
+from rendering.page_turn import PageTurn
 from sections.base import Pages
 from sections.all_sections import create_section
 from database import Database
@@ -44,6 +45,8 @@ class Application:
         if indx < 0 : indx = 0
         elif indx > (len(self.SECTION_KEYS) - 1): indx = len(self.SECTION_KEYS) - 1
         if indx == self.current_section_indx: return
+        if not self.chrome_dirty:   # otherwise the current section is not on the screen yet
+            self.page_turn = PageTurn(self.book_win, forward=indx > self.current_section_indx)
         self.current_section_indx = indx
         self.chrome_dirty = True
 
@@ -53,6 +56,7 @@ class Application:
         self.book_win = generate_book_window(self.stdscr)
         self.tabs_win = generate_tabs_window(self.book_win)
         self.pages_win = Pages(generate_pages_windows(self.book_win))
+        self.page_turn: PageTurn | None = None  # only while a page is turning
         self.chrome_dirty = True
 
 
@@ -104,6 +108,13 @@ class Application:
 
         if self.current_section.dirty:
             self.current_section.draw(self.pages_win)
+            drew = True
+
+        if self.page_turn is not None:
+            if self.page_turn.draw(self.book_win):
+                return
+            self.page_turn = None
+            self.book_win.touchwin()    # the turning page was on top of it
             drew = True
 
         if drew:
