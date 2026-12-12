@@ -139,19 +139,55 @@ class Database:
         """All column names of a section, common ones first."""
         return [n for n, _ in COMMON + SCHEMAS[section]]
 
-    def add_entry(self, section: str, component: dict):
+    @staticmethod
+    def column_types(section):
+        """{column name: SQL type} of a section, common ones first."""
+        return dict(COMMON + SCHEMAS[section])
+
+    def _check_columns(self, section, component):
         valid = set(self.columns(section)) - {"id"}
         unknown = set(component) - valid
         if unknown:
             raise ValueError(f"unknown columns for {section!r}: {sorted(unknown)}")
 
+    def add_entry(self, section: str, component: dict) -> int:
+        """Returns the id of the new entry."""
+        self._check_columns(section, component)
+
         names = ", ".join(f'"{c}"' for c in component)
         marks = ", ".join("?" for _ in component)
-        self.conn.execute(
+        cursor = self.conn.execute(
             f'INSERT INTO "{section}" ({names}) VALUES ({marks})',
             list(component.values()),
         )
         self.conn.commit()
+        return cursor.lastrowid
+
+    def update_entry(self, section: str, entry_id: int, changes: dict):
+        """Changes only the given columns."""
+        self._check_columns(section, changes)
+        if not changes:
+            return
+        assignments = ", ".join(f'"{c}" = ?' for c in changes)
+        self.conn.execute(f'UPDATE "{section}" SET {assignments} WHERE id = ?',
+                          [*changes.values(), entry_id])
+        self.conn.commit()
+
+    def delete_entry(self, section: str, entry_id: int):
+        self.conn.execute(f'DELETE FROM "{section}" WHERE id = ?', [entry_id])
+        self.conn.commit()
+
+    def get_entry(self, section: str, entry_id: int) -> dict:
+        return dict(self.conn.execute(f'SELECT * FROM "{section}" WHERE id = ?', [entry_id]).fetchone())
+
+    def common_values(self, section: str, column: str, limit=12) -> list:
+        """The values already used in a column, most frequent first."""
+        if column not in self.columns(section):
+            raise ValueError(f"{section!r} has no column {column!r}")
+        rows = self.conn.execute(
+            f'SELECT "{column}" FROM "{section}" WHERE "{column}" IS NOT NULL AND "{column}" != \'\' '
+            f'GROUP BY "{column}" ORDER BY COUNT(*) DESC, "{column}" LIMIT ?', [limit])
+        return [r[0] for r in rows]
 
     @staticmethod
     def _kinds(section):

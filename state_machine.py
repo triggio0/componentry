@@ -80,9 +80,9 @@ class Application:
             self.stdscr.clear()
             self._build_screen()
             self.stdscr.noutrefresh()
-        elif not section.typing and keypress == ord('a'):
+        elif not section.captures_keys and keypress == ord('a'):
             self._go_to_section(self.current_section_indx - 1)
-        elif not section.typing and keypress == ord('d'):
+        elif not section.captures_keys and keypress == ord('d'):
             self._go_to_section(self.current_section_indx + 1)
 
         self.current_section.handle_keypress(keypress)

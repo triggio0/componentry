@@ -1,5 +1,8 @@
+import math
+import re
 import tomllib
 from pathlib import Path
+from database import parse_quantity
 
 
 SI_STEPS = [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""),
@@ -16,17 +19,17 @@ UNITS = {
 BOOL_COLS = {"smd", "polarized"}
 
 
-def format_si(value, unit=""):
+def format_si(value, unit="", digits=3):
     """4700 -> '4.7kΩ', 1e-7 -> '100nF', 0.02 -> '20mA'."""
     if value == 0:
         return f"0{unit}"
     sign = "-" if value < 0 else ""
-    v = float(f"{abs(value):.3g}")
+    v = float(f"{abs(value):.{digits}g}")
     factor, prefix = 0, 0
     for factor, prefix in SI_STEPS:
         if v >= factor * (1 - 1e-9):
             break
-    return f"{sign}{v / factor:.3g} {prefix}{unit}"
+    return f"{sign}{v / factor:.{digits}g} {prefix}{unit}"
 
 def format_entries(entries):
     out = []
@@ -50,6 +53,48 @@ def format_entry(entry)->dict[str, str]:
         else:
             new[name] = val
     return new
+
+def edit_text(name, value) -> str:
+    """Like format_entry for a single value, but not rounded: it's the text you edit."""
+    if name in UNITS and name != "tolerance" and isinstance(value, (int, float)):
+        return format_si(value, UNITS[name], digits=10)
+    return str(format_entry({name: value})[name])
+
+_TRUE, _FALSE = {"v", "y", "yes", "true", "1"}, {"x", "n", "no", "false", "0"}
+_UNIT_RE = re.compile(r"(ohms?|[ΩRFHVAW%])$", re.IGNORECASE)
+
+def parse_value(name, sql_type, text):
+    """The opposite of edit_text: ('resistance', 'REAL', '4k7') -> 4700.0.
+    Raises ValueError, with a message for the user, if the text makes no sense for that column."""
+    text = text.strip()
+    if not text:
+        return {"qty": 0, "notes": ""}.get(name)    # these two can't be NULL
+    if name in BOOL_COLS:
+        if text.lower() in _TRUE: return 1
+        if text.lower() in _FALSE: return 0
+        raise ValueError("type v (yes) or x (no)")
+    if sql_type.startswith("TEXT"):
+        return text
+
+    text = text.replace("\u2126", "Ω")              # ohm sign -> omega
+    values = parse_quantity(text)
+    if not values or not math.isfinite(values[0]):
+        raise ValueError("not a valid number")
+
+    m = _UNIT_RE.search(text)
+    if m:
+        unit = m.group().upper()
+        unit = "Ω" if unit in ("OHM", "OHMS", "R") else unit
+        expected = UNITS.get(name)
+        if unit != expected:
+            raise ValueError(f"the unit must be {expected}" if expected else "it has no unit")
+
+    value = float(f"{values[0]:.12g}")              # 2.2 * 1e-9 -> 2.2e-9, without float noise
+    if sql_type.startswith("INTEGER"):
+        if value != int(value) or value >= 2**63:
+            raise ValueError("it must be a whole number")
+        return int(value)
+    return value
 
 
 LARGE_WORDS_PATH = Path(__file__).resolve().parent.parent / "graphics" / "large_words.toml"

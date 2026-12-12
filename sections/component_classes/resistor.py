@@ -129,7 +129,7 @@ class Resistor(Section):
 
         if entry is None:
             return
-        for col, kind, name in self._band_layout(self._band_colors(entry)):
+        for col, kind, name in self._band_layout(self._band_colors(self._art_entry())):
             if name is None:
                 continue
             color = getattr(Color, name, Color.BASE)    # falls back if the color doesn't exist

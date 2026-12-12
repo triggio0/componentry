@@ -2,7 +2,9 @@ import curses
 from rendering.helpers import draw_2d, safe_addstr
 from database import Database
 from graphics.palette import Color
-from .helpers import format_entries, LARGE_WORDS, COMPONENTS_ART, Pages
+from .helpers import format_entries, format_entry, edit_text, parse_value, \
+                     BOOL_COLS, LARGE_WORDS, COMPONENTS_ART, Pages
+from .draft import Draft
 import logging
 import textwrap
 
@@ -17,6 +19,8 @@ class Section:
     DATASHEET_SIDES_BORDER = 8
     DATASHEET_LOWER_BORDER = 6
     DATASHEET_MIN_WIDTH = 12    # narrower than this: datasheet not drawn
+    DATASHEET_MIN_FILLER = 3
+    BUTTONS_GAP = 1             # rows between datasheet and buttons (the last one is for messages)
 
     def __init__(self, key: str, database: Database, pages: Pages):
         self.key = key
@@ -53,7 +57,17 @@ class Section:
         self.datasheet_selected = None # None = no line selected, otherwise index of the field
         self._datasheet_n_fields = 0
         self._art_bottom = 0    # first free row below the art (set by draw_art)
-        
+        self._datasheet_bottom = 0  # first free row below the datasheet
+
+        # for the buttons on the left page
+        self.on_left_page = False
+        self.action = None      # None, or the pressed button: "add", "delete", "edit"
+        self.button = 0         # highlighted one, index in _buttons()
+        self.draft: Draft | None = None     # what is being typed, only while adding/editing
+        self.error = ""
+        self._target_id = None  # id of the component to delete/edit
+        self._id_to_select = None   # makes update() select this component in the table
+        self._utf8 = b""        # incomplete non-ASCII character (they arrive one byte at a time)
 
     def do_checks(self):
         if not self.columns: return
@@ -64,12 +78,19 @@ class Section:
                 raise Exception(f"column names do not correspond to database values for section {self.key}")
         except KeyError: pass
 
+    @property
+    def captures_keys(self):
+        """True when letters are not shortcuts (e.g. [a]/[d] to change section)."""
+        return self.typing or self.on_left_page
+
 # ___ KEYPRESSES __________________________________________
     def handle_keypress(self, keypress):
         if keypress == -1:
             return
         if self.typing:
             self._handle_typing_key(keypress)
+        elif self.on_left_page:
+            self._handle_left_page_key(keypress)
         else:
             self._handle_navigation_key(keypress)
         self.dirty = True
@@ -102,11 +123,155 @@ class Section:
         elif key == curses.KEY_RIGHT:
             self.select_col_command = 1
         elif key in self.ENTER_KEYS:
-            self.enter = True
+            if self.selected_entry == -1 and self.all_entries:
+                self.enter = True       # on the header: sort
+            elif self.columns:          # on a component (or nothing to select: can still add)
+                self.on_left_page = True
+                self.button = 0
         elif key == 9: # Tab
             self._move_datasheet_selection(1)
         elif key == curses.KEY_BTAB: # Shift+Tab
             self._move_datasheet_selection(-1)
+
+    def _handle_left_page_key(self, key):
+        self.error = ""
+        if key == 27: # esc: one step back
+            if self.action: self._end_action()
+            else: self.on_left_page = False
+        elif self.draft is not None and self.draft.field is not None:
+            self._handle_field_key(key)
+        else:
+            self._handle_button_key(key)
+
+    def _handle_button_key(self, key):
+        buttons = self._buttons()
+        if key == curses.KEY_LEFT:
+            self.button = max(0, self.button - 1)
+        elif key == curses.KEY_RIGHT:
+            self.button = min(len(buttons) - 1, self.button + 1)
+        elif key in self.ENTER_KEYS:
+            self._press_button(buttons[self.button])
+        elif self.draft is not None:
+            self._handle_draft_movement(key)
+
+    def _handle_field_key(self, key):
+        if key == curses.KEY_LEFT:
+            self._change_field(-1)
+        elif key == curses.KEY_RIGHT:
+            self._change_field(1)
+        elif key in self.ENTER_KEYS:
+            self._handle_draft_movement(curses.KEY_DOWN)
+        elif key in self.BACKSPACE_KEYS:
+            self.draft.backspace()
+        elif 32 <= key <= 126:
+            self.draft.type(chr(key))
+        elif 128 <= key <= 255:
+            self._type_utf8_byte(key)
+        else:
+            self._handle_draft_movement(key)
+
+    def _change_field(self, step):
+        """Left/right on a field: -1/+1 for the quantity, previous/next suggestion for the others."""
+        if self.draft.field != "qty":
+            self.draft.cycle(step)
+            return
+        try:
+            qty = parse_value("qty", "INTEGER", self.draft.texts["qty"])
+        except ValueError:
+            return      # not a number: nothing to add to
+        self.draft.set_typed(str(max(0, qty + step)))
+
+    def _handle_draft_movement(self, key):
+        if key in (curses.KEY_DOWN, 9):
+            self.draft.move(1)
+        elif key in (curses.KEY_UP, curses.KEY_BTAB):
+            self.draft.move(-1)
+        self.button = 0
+
+    def _type_utf8_byte(self, byte):
+        self._utf8 += bytes([byte])
+        try:
+            self.draft.type(self._utf8.decode("utf-8"))
+        except UnicodeDecodeError:
+            if len(self._utf8) < 4: return  # the rest of the character is still to come
+        self._utf8 = b""
+
+# ___ ACTIONS (add, delete, edit) _________________________
+    def _buttons(self):
+        if self.action: return ["confirm", "cancel"]
+        if not self.all_entries: return ["add"]
+        return ["add", "delete", "edit"]
+
+    def _press_button(self, name):
+        if name == "confirm":
+            if self.action == "delete": self._confirm_delete()
+            else: self._confirm_draft()
+        elif name == "cancel":
+            self._end_action()
+        else:
+            self._start_action(name)
+
+    def _start_action(self, name):
+        self._target_id = None if name == "add" else self._datasheet_entry()["id"]
+        self.action = name
+        if name == "delete":
+            self.button = self._buttons().index("cancel")   # so a double [enter] deletes nothing
+            return
+
+        fields = [col for col in self.database.columns(self.key) if col != "id"]
+        if name == "add":
+            texts = {col: "" for col in fields}
+        else:
+            entry = self.database.get_entry(self.key, self._target_id)
+            texts = {col: edit_text(col, entry[col]) for col in fields}
+        self.draft = Draft(texts, self.get_suggestions)
+        self.button = 0
+
+    def _end_action(self):
+        """Back to the add/delete/edit buttons."""
+        action, self.action = self.action, None
+        self.draft = None
+        self._utf8 = b""
+        buttons = self._buttons()
+        self.button = buttons.index(action) if action in buttons else 0
+
+    def _confirm_delete(self):
+        self.database.delete_entry(self.key, self._target_id)
+        self._end_action()
+        self.on_left_page = False
+
+    def _confirm_draft(self):
+        if not any(text.strip() for text in self.draft.texts.values()):
+            self.error = "fill in at least one field"
+            return
+
+        # when editing only the changed fields are written: the others keep their exact value
+        types = self.database.column_types(self.key)
+        values = {}
+        for name in (self.draft.names if self.action == "add" else self.draft.changed()):
+            try:
+                values[name] = parse_value(name, types[name], self.draft.texts[name])
+            except ValueError as e:
+                self.error = f"{name}: {e}"
+                self.draft.go_to(name)
+                return
+
+        if self.action == "add":
+            self._id_to_select = self.database.add_entry(self.key, values)
+            self.searchbar_buffer = ""      # otherwise the search could hide the new component
+        else:
+            self.database.update_entry(self.key, self._target_id, values)
+            self._id_to_select = self._target_id
+        self._end_action()
+        self.on_left_page = False
+
+    def get_suggestions(self, name) -> list[str]:
+        """What left/right offer for a field while adding/editing; [] = text input only.
+        Default: the values already in the catalogue, most used first. Components can override
+        it, also looking at the other fields typed so far (self.draft.texts)."""
+        if name == "qty": return []
+        if name in BOOL_COLS: return ["v", "x"]
+        return [edit_text(name, value) for value in self.database.common_values(self.key, name)]
 
 # ___ SIZING FOR DRAWS ____________________________________
     def _generate_table_sizing(self, page):
@@ -134,6 +299,7 @@ class Section:
         self.draw_datasheet(pages.left)
         self.draw_left_extras(pages.left)
         self.draw_datasheet(pages.left)
+        self.draw_buttons(pages.left)
 
         self.draw_searchbar(pages.right)
         self.draw_table(pages.right)
@@ -173,7 +339,7 @@ class Section:
         color = Color.ROW_EVEN if self.scroll % 2 == 0 else Color.ROW_ODD
         for i in range(self.scroll, min(self.scroll + capacity, n_entries)):
             color = Color.ROW_EVEN if i % 2 == 0 else Color.ROW_ODD
-            if i == self.selected_entry:
+            if i == self.selected_entry and self.action != "add":
                 color = Color.ROW_SELECTED
             string = ""
             for name, width in self.header_distrib:
@@ -195,6 +361,7 @@ class Section:
 
     def draw_datasheet(self, win):
         DATASHEET_FILLER = '_'
+        self._datasheet_bottom = 0
         page_h, page_w = win.getmaxyx()
         width = page_w - 2 * self.DATASHEET_SIDES_BORDER
         if width < self.DATASHEET_MIN_WIDTH:
@@ -209,6 +376,8 @@ class Section:
         if self.datasheet_selected is not None:
             self.datasheet_selected = min(self.datasheet_selected, len(entry) - 1)
         sel = self.datasheet_selected
+        if self.draft is not None:
+            sel = list(entry).index(self.draft.field) if self.draft.field else None
 
         lines = self._layout_datasheet(entry, width)
 
@@ -217,6 +386,7 @@ class Section:
         # short page: slide down into the bottom margin rather than cover the art
         y = min(max(y, self._art_bottom), page_h - 1 - len(lines))
         x = self.DATASHEET_SIDES_BORDER
+        self._datasheet_bottom = y + len(lines)
 
         for idx, key, chunk in lines:
             if y >= 1:  # don't draw over the title row
@@ -231,10 +401,121 @@ class Section:
                     safe_addstr(win, y, x, key, text_color)
                     safe_addstr(win, y, x + len(key), filler, filler_color)
                     safe_addstr(win, y, x + len(key) + len(filler), chunk, text_color)
+                    if self.draft is not None and key == self.draft.field:
+                        self._draw_input(win, y, x + len(key) + len(filler), chunk)
                 else:    # continuation line: just the value, still right-aligned
                     safe_addstr(win, y, x + width - len(chunk), chunk, text_color)
             y += 1
 
+    def _draw_input(self, win, y, x, chunk):
+        """Colors the text input inside an already drawn chunk (see _input_chunk) and, if
+        left/right change it, adds the arrows after it, in the margin: 'text  <>'."""
+        text = chunk[:-1]
+        safe_addstr(win, y, x, text, Color.SEARCH_TEXT)
+        safe_addstr(win, y, x + len(text), " ", Color.HEADER_SELECTED)   # cursor
+        if self.draft.has_suggestions or self.draft.field == "qty":
+            safe_addstr(win, y, x + len(chunk) + 1, "<>", Color.BASE)
+
+    def draw_buttons(self, win):
+        """Right below the datasheet: boxes with a message above or, if there is no space for
+        them (short page), a single row with the message on the right."""
+        if not self.columns:
+            self._draw_hints(win)
+            return
+        GAP = 3
+        page_h, page_w = win.getmaxyx()
+        # no datasheet (e.g. empty section): where it would have ended
+        datasheet_bottom = self._datasheet_bottom or page_h - self.DATASHEET_LOWER_BORDER
+        y = datasheet_bottom + self.BUTTONS_GAP
+        boxed = y + 3 <= page_h - 1     # the last row is for the hints
+        # very short page: the datasheet leaves one row only, shared by buttons and hints
+        shared_row = datasheet_bottom > page_h - 2
+        if not boxed:
+            y = page_h - 1 if shared_row else min(y, page_h - 2)
+        buttons = self._buttons()
+        on_buttons = self.on_left_page and (self.draft is None or self.draft.field is None)
+
+        x = max(0, (page_w - sum(len(name) + 4 for name in buttons) - GAP * (len(buttons) - 1)) // 2) \
+            if boxed else 1
+        for i, name in enumerate(buttons):
+            border_color = Color.BASE if self.on_left_page else Color.DARK
+            text_color = Color.HEADER_SELECTED if on_buttons and i == self.button else border_color
+            line = "─" * (len(name) + 2)
+            if boxed:
+                safe_addstr(win, y, x, f".{line}.", border_color)
+                safe_addstr(win, y + 1, x, f"│{' ' * len(line)}│", border_color)
+                safe_addstr(win, y + 2, x, f"`{line}'", border_color)
+                safe_addstr(win, y + 1, x + 1, f" {name} ", text_color)
+            else:
+                safe_addstr(win, y, x, f"[{' ' * len(line)}]", border_color)
+                safe_addstr(win, y, x + 1, f" {name} ", text_color)
+            x += len(name) + 4 + (GAP if boxed else 1)
+
+        text, color = self._buttons_message()
+        if boxed:
+            text = self._fit(text, page_w - 2).strip()
+            safe_addstr(win, y - 1, (page_w - len(text)) // 2, text, color)
+        else:
+            safe_addstr(win, y, x + 1, self._fit(text, max(0, page_w - x - 1)), color)
+
+        if not shared_row:
+            self._draw_hints(win)
+        elif not text:
+            self._draw_hints(win, x + 1)
+
+    def _buttons_message(self):
+        if self.error:
+            return self.error, Color.RED
+        if self.action == "delete":
+            return f"delete component {self._target_id}?", Color.BASE
+        return "", Color.BASE
+
+    def _draw_hints(self, win, x=0):
+        """The available keys, centered on the last row of the page (from column x on).
+        Always one line: the hints that don't fit are left out."""
+        SEPARATOR = "   "
+        page_h, page_w = win.getmaxyx()
+        available_w = page_w - x
+        text = ""
+        for key, description in self._hints():
+            hint = f"[{key}] {description}"
+            longer = text + SEPARATOR + hint if text else hint
+            if len(longer) <= available_w:
+                text = longer
+        safe_addstr(win, page_h - 1, x + (available_w - len(text)) // 2, text, Color.SEARCH_HINT)
+
+    def _hints(self) -> list[tuple[str, str]]:
+        """(key, what it does) for the keys that work right now, most important first.
+        The obvious ones (e.g. arrows to scroll the table) are not listed."""
+        if self.typing:
+            return [("enter", "keep results"), ("esc", "clear search")]
+
+        if self.on_left_page:
+            if self.draft is None:
+                return [("esc", "cancel" if self.action else "back to table")]
+            if self.draft.field is None:
+                return [("↑↓", "back to fields"), ("esc", "cancel")]
+            hints = [("enter", "next field"), ("esc", "cancel")]
+            if self.draft.field == "qty":
+                hints.insert(0, ("←→", "-1/+1"))
+            elif self.draft.has_suggestions:
+                hints.insert(0, ("←→", "suggestions"))
+            return hints
+
+        change_section = ("a/d", "section")
+        if not self.columns:
+            return [change_section]
+        if not self.all_entries:
+            hints = [("enter", "add"), change_section]
+        elif self.selected_entry == -1:     # on the header
+            hints = [("enter", "sort"), ("←→", "column"), change_section, ("tab", "fields")]
+        else:
+            hints = [("enter", "actions"), change_section, ("tab", "fields")]
+            if self.selected_entry == 0:    # the header is right above
+                hints.insert(2, ("↑", "sort"))
+        if self.searchbar_buffer:           # otherwise the searchbar itself says it
+            hints.insert(1, ("s", "edit search"))
+        return hints
 
 
 # ___ LOGIC / HELPERS _____________________________________
@@ -280,7 +561,10 @@ class Section:
 
     def _datasheet_entry(self):
         """The entry to show: the one selected in the table, or the last one that was
-        (so the datasheet doesn't vanish while the cursor is on the header/searchbar)."""
+        (so the datasheet doesn't vanish while the cursor is on the header/searchbar).
+        While adding/editing: the texts typed so far."""
+        if self.draft is not None:
+            return {"id": self._target_id or "new", **self.draft.texts}
         n = len(self.all_entries)
         if n == 0:
             return None
@@ -289,19 +573,43 @@ class Section:
         self.last_selected_entry = max(0, min(self.last_selected_entry, n - 1))
         return self.all_entries[self.last_selected_entry]
 
+    def _art_entry(self):
+        """The entry to draw. While adding/editing the typed texts are normalized like in the
+        table ('4k7' -> '4.7 kΩ') and the ones that aren't valid (yet) are left empty."""
+        if self.draft is None:
+            return self._datasheet_entry()
+        types = self.database.column_types(self.key)
+        values = {}
+        for name, text in self.draft.texts.items():
+            try:
+                values[name] = parse_value(name, types[name], text)
+            except ValueError:
+                values[name] = None
+        return format_entry(values)
+
     def _layout_datasheet(self, entry, width):
         """Returns a list of visual lines: (field_index, key, value_chunk).
         key is "" on continuation lines of a wrapped value."""
-        DATASHEET_MIN_FILLER = 3
         lines = []
         for idx, (key, value) in enumerate(entry.items()):
             key = str(key)
             text = str(value).strip() or "—"
-            value_w = max(8, width - len(key) - 2 - DATASHEET_MIN_FILLER)
-            chunks = textwrap.wrap(text, value_w) or ["—"]
+            value_w = max(8, width - len(key) - 2 - self.DATASHEET_MIN_FILLER)
+            if self.draft is not None and key == self.draft.field:
+                chunks = [self._input_chunk(value, value_w)]
+            else:
+                chunks = textwrap.wrap(text, value_w) or ["—"]
             for n, chunk in enumerate(chunks):
                 lines.append((idx, key if n == 0 else "", chunk))
         return lines
+
+    def _input_chunk(self, text, width):
+        """The text being typed and a cell for the cursor. Always one line: of a long text
+        only the end is visible."""
+        text_w = max(1, width - 1)
+        if len(text) > text_w:
+            text = "…" + text[len(text) - text_w + 1:]
+        return f"{text} "
 
     def _move_datasheet_selection(self, step):
         """Cycles: no selection -> field 0 -> field 1 -> ... -> no selection."""
@@ -328,6 +636,14 @@ class Section:
         )
         n = len(self.all_entries)
         col_names = [name for name, _ in self.header_distrib]
+
+        # a component was just added/edited: keep it selected wherever the sorting puts it
+        if self._id_to_select is not None:
+            ids = [entry["id"] for entry in self.all_entries]
+            if self._id_to_select in ids:
+                self.selected_entry = ids.index(self._id_to_select)
+                self.selected_col = ""
+            self._id_to_select = None
 
         # header mode (not while typing)
         if self.selected_entry == -1 and not self.typing and self.selected_col not in col_names:
