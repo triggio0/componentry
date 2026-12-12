@@ -1,9 +1,10 @@
 import curses
 from rendering.helpers import draw_2d, safe_addstr
+from rendering.component_drawings import Drawing, get_drawing
 from database import Database
 from graphics.palette import Color
 from .helpers import format_entries, format_entry, edit_text, parse_value, \
-                     BOOL_COLS, LARGE_WORDS, COMPONENTS_ART, Pages
+                     BOOL_COLS, LARGE_WORDS, Pages
 from .draft import Draft
 import logging
 import textwrap
@@ -14,6 +15,7 @@ import textwrap
 class Section:
     BACKSPACE_KEYS = (curses.KEY_BACKSPACE, 127, 8)
     ENTER_KEYS = (10, 13, curses.KEY_ENTER)
+    ART_VERTICAL_BIAS = 0.4     # 0 = right below the title, 1 = right above the datasheet
 
     # datasheet margins (also used by subclasses to place their art above it)
     DATASHEET_SIDES_BORDER = 8
@@ -27,7 +29,6 @@ class Section:
         self.database = database
         self.dirty = True
         self.large_word = LARGE_WORDS[key]
-        self.component_art = COMPONENTS_ART[key]
 
         # self.rows = []      # list of tuples/dicts from the database
         self.columns = []   # (header, min width, priority (1 is highest)) - order is as visualized
@@ -140,6 +141,8 @@ class Section:
             else: self.on_left_page = False
         elif self.draft is not None and self.draft.field is not None:
             self._handle_field_key(key)
+        elif self.draft is not None and self.draft.on_drawing:
+            self._handle_art_key(key)
         else:
             self._handle_button_key(key)
 
@@ -224,7 +227,7 @@ class Section:
         else:
             entry = self.database.get_entry(self.key, self._target_id)
             texts = {col: edit_text(col, entry[col]) for col in fields}
-        self.draft = Draft(texts, self.get_suggestions)
+        self.draft = Draft(texts, self.get_suggestions, self._art_editable)
         self.button = 0
 
     def _end_action(self):
@@ -310,6 +313,33 @@ class Section:
         # large_word_h, large_word_w = (len(lage_section_name_lines), len(lage_section_name_lines[0]))
         large_word_y, large_word_x = (1, 1)
         draw_2d(win, large_word_y, large_word_x, lage_section_name_lines)
+
+    def draw_art(self, win):
+        self._art_bottom = 0
+        entry, drawing = self._drawing()
+        if not drawing.lines:
+            return
+        page_h, page_w = win.getmaxyx()
+        y = self._art_y(win, drawing.h)
+        x = max(0, (page_w - drawing.w) // 2)
+        drawing.draw(win, y, x, **self.drawing_details(entry))
+        self._art_bottom = y + drawing.h
+
+    def _art_y(self, win, art_h):
+        """Top row of the art: below the title on small pages, further down on large ones."""
+        page_h, page_w = win.getmaxyx()
+        title_h = len(self.large_word["text"].splitlines())
+        min_y = 1 + title_h + 1
+
+        entry = self._datasheet_entry()
+        datasheet_h = 0
+        datasheet_w = page_w - 2 * self.DATASHEET_SIDES_BORDER
+        if entry is not None and datasheet_w >= self.DATASHEET_MIN_WIDTH:
+            datasheet_h = len(self._layout_datasheet(entry, datasheet_w)) + self.DATASHEET_LOWER_BORDER
+
+        max_y = page_h - datasheet_h - art_h - 1
+        free = max(0, max_y - min_y)
+        return min_y + int(free * self.ART_VERTICAL_BIAS)
 
     def draw_table(self, win):
         n_entries = len(self.all_entries)
@@ -433,7 +463,7 @@ class Section:
         if not boxed:
             y = page_h - 1 if shared_row else min(y, page_h - 2)
         buttons = self._buttons()
-        on_buttons = self.on_left_page and (self.draft is None or self.draft.field is None)
+        on_buttons = self.on_left_page and (self.draft is None or self.draft.on_buttons)
 
         x = max(0, (page_w - sum(len(name) + 4 for name in buttons) - GAP * (len(buttons) - 1)) // 2) \
             if boxed else 1
@@ -493,9 +523,15 @@ class Section:
         if self.on_left_page:
             if self.draft is None:
                 return [("esc", "cancel" if self.action else "back to table")]
-            if self.draft.field is None:
+            if self.draft.on_drawing:
+                return self._art_hints()
+            if self.draft.on_buttons:
+                if self._art_editable():
+                    return [("↑", "back to fields"), ("↓", "drawing"), ("esc", "cancel")]
                 return [("↑↓", "back to fields"), ("esc", "cancel")]
-            hints = [("enter", "next field"), ("esc", "cancel")]
+            hints = [("enter", "next"), ("esc", "cancel")]
+            if self.draft.pos == 0 and self._art_editable():   # the drawing is right above
+                hints.insert(0, ("↑", "drawing"))
             if self.draft.field == "qty":
                 hints.insert(0, ("←→", "-1/+1"))
             elif self.draft.has_suggestions:
@@ -586,6 +622,11 @@ class Section:
             except ValueError:
                 values[name] = None
         return format_entry(values)
+
+    def _drawing(self) -> tuple[dict, Drawing]:
+        """(the entry to draw, its drawing)"""
+        entry = self._art_entry() or {}
+        return entry, get_drawing(self.drawing_name(entry))
 
     def _layout_datasheet(self, entry, width):
         """Returns a list of visual lines: (field_index, key, value_chunk).
@@ -691,12 +732,17 @@ class Section:
 
     
     def handle_section_keypress(self, keypress): return False
-    def draw_art(self, win): ...
+
+    # the drawing (entry: the component, formatted as in the table; {} if there is none)
+    def drawing_name(self, entry) -> str | None:
+        """Which drawing of components_art.toml to use for a component, None for no drawing."""
+        return self.key
+    def drawing_details(self, entry) -> dict:
+        """What else the drawing needs to know, see rendering/component_drawings.py."""
+        return {}
+    def _art_editable(self) -> bool:
+        """True: while adding/editing the cursor can also go on the drawing."""
+        return False
+    def _handle_art_key(self, key): ...     # only if _art_editable()
+    def _art_hints(self): return []
     def draw_left_extras(self, win): ...
-
-
-    # def _draw_component_art(self):
-    #     if not self.component_art_lines: return
-    #     component_artable_h, component_artable_w = (len(self.component_art_lines), len(self.component_art_lines[0]))
-    #     component_artable_y, component_artable_x = (13, (self.win_w - component_artable_w)//2 ) # todo: decide spacing
-    #     draw_2d(self.l_win, component_artable_y, component_artable_x, self.component_art_lines)

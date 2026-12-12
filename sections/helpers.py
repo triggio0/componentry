@@ -98,17 +98,30 @@ def parse_value(name, sql_type, text):
 
 
 LARGE_WORDS_PATH = Path(__file__).resolve().parent.parent / "graphics" / "large_words.toml"
-COMPONENTS_ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "components_art.toml"
 
 def load_large_words():
     with open(LARGE_WORDS_PATH, "rb") as f:
         return tomllib.load(f)
 LARGE_WORDS = load_large_words()
 
-def load_components_art():
-    with open(COMPONENTS_ART_PATH, "rb") as f:
-        return tomllib.load(f)
-COMPONENTS_ART = load_components_art()
+# for the drawing of a component (see Section.drawing_name and Section.drawing_details)
+_TRANSISTOR_PACKAGES = {    # drawing: how the packages that use it start; all the others are like a TO-92
+    "to220": ("to220", "to126", "to225", "to218", "to247", "to264", "to3p"),    # screw hole
+    "sot89": ("sot89", "sot223", "to243", "to252", "to261", "to263", "dpak", "d2pak"),  # smd with a tab
+    "sot23": ("sot", "sc", "to236"),                                            # the other smd ones
+}
+
+def transistor_drawing(entry) -> str:
+    """A few drawings for all the packages: similar ones share the same."""
+    package = re.sub(r"[^a-z0-9]", "", str(entry.get("package", "")).lower())     # 'TO-220AB' -> 'to220ab'
+    for drawing, starts in _TRANSISTOR_PACKAGES.items():
+        if package.startswith(starts):
+            return drawing
+    return "to92"
+
+def printed(entry, *names) -> list[str]:
+    """The values of some fields as they are printed on a component: '150 µF' -> '150µF'."""
+    return [str(entry.get(name, "")).replace(" ", "") for name in names]
 
 
 class Pages:

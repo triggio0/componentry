@@ -4,20 +4,31 @@ class Draft:
     Every field starts as a text input; left/right then go through its suggestions:
         [what was typed] -> suggestion 1 -> suggestion 2 -> ... -> [what was typed]
     Typing on top of a suggestion turns it into the new typed text.
+
+    The cursor goes through the fields, the buttons and, if has_drawing() is true, the drawing.
     """
 
-    def __init__(self, texts: dict[str, str], get_suggestions):
+    def __init__(self, texts: dict[str, str], get_suggestions, has_drawing):
         self.texts = dict(texts)
         self.initial = dict(texts)
         self.names = list(texts)
-        self.pos = 0                    # index of the active field; len(names) = on the buttons
+        self.pos = 0                    # index of the active field; then the buttons, the drawing
+        self._has_drawing = has_drawing     # a function: it can depend on the texts
         self._get_suggestions = get_suggestions     # field name -> list of texts
         self._load_options()
 
     @property
     def field(self) -> str | None:
-        """Name of the active field, None when the cursor is on the buttons."""
+        """Name of the active field, None when the cursor is on the buttons or the drawing."""
         return self.names[self.pos] if self.pos < len(self.names) else None
+
+    @property
+    def on_buttons(self) -> bool:
+        return self.pos == len(self.names)
+
+    @property
+    def on_drawing(self) -> bool:
+        return self.pos > len(self.names)
 
     @property
     def has_suggestions(self):
@@ -29,8 +40,9 @@ class Draft:
 
     # cursor
     def move(self, step):
-        """Cycles: field 0 -> field 1 -> ... -> buttons -> field 0."""
-        self.pos = (self.pos + step) % (len(self.names) + 1)
+        """Cycles: field 0 -> field 1 -> ... -> buttons (-> drawing) -> field 0."""
+        n_stops = len(self.names) + (2 if self._has_drawing() else 1)
+        self.pos = (self.pos + step) % n_stops
         self._load_options()
 
     def go_to(self, name):

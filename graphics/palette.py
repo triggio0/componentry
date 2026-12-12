@@ -25,6 +25,7 @@ class Color(IntEnum):
     WHITE           = 110
     GOLD            = 111
     SILVER          = 112
+    INFRARED        = 113
 
 _PALETTE = {
     Color.BASE:             (-1,  -1),
@@ -49,6 +50,7 @@ _PALETTE = {
     Color.WHITE:            (255, -1),
     Color.GOLD:             (178, -1),
     Color.SILVER:           (250, -1),
+    Color.INFRARED:         (88,  -1),
 }
 
 

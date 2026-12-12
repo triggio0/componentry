@@ -12,10 +12,10 @@ def safe_addstr(win, y, x, s, color= 0):
     except curses.error:
         pass
 
-def draw_transparent(win, y, x, line):
+def draw_transparent(win, y, x, line, color=0):
     for dx, ch in enumerate(line):
         if ch != " ":
-            safe_addstr(win, y, x + dx, ch)
+            safe_addstr(win, y, x + dx, ch, color)
 
 def draw_2d(win, y, x, lines):
     for row, line in enumerate(lines):

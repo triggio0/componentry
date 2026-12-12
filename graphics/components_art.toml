@@ -1,16 +1,38 @@
+# The drawings of the components. They are named after what they look like, not after a section:
+# each section chooses one for every component (see drawing_name in sections/component_classes).
+# Leave text empty for the ones still to draw: nothing is shown.
+# text_area = [row, column, height, width] (from 0): the free space for what is printed on the
+# component (capacitors, relays). Update it if you change the drawing; without it nothing is printed.
+
+
+# ___ sections ___
+
+# cover
 [cvr]
 text = '''
 '''
 map = '''
 '''
 
+# index
 [idx]
 text = '''
 '''
 map = '''
 '''
 
-[res]
+# miscellaneous
+[msc]
+text = '''
+'''
+map = '''
+'''
+
+
+# ___ shared by several components ___
+
+# resistors (+ color bands), inductors, axial fuses
+[axial]
 text = '''
        .───.                 .───.       
       /     `-─────────────-'      \      
@@ -23,61 +45,237 @@ text = '''
 map = '''
 '''
 
-[cap]
+# ceramic capacitors, resettable fuses
+[disc]
+text_area = [2, 6, 3, 11]
+text = '''
+        _.───._        
+      .'       `.      
+     /           \     
+     │           │     
+     \           /     
+     /  _     _  \     
+     `┬' `───' `┬'     
+─────'           `─────
+'''
+map = '''
+'''
+
+# BJTs, MOSFETs: small smd ones with 3 pins (SOT-23, SOT-323...)
+[sot23]
+text = '''
+      __      
+ ____/ /_____ 
+'────┴─┴────'|
+│           │|
+│           │|
+`─┬─┬───┬─┬─' 
+  \_\   \_\   
+'''
+map = '''
+'''
+
+# BJTs, MOSFETs: smd ones with 3 pins and a tab (SOT-89, SOT-223, DPAK...)
+[sot89]
+text = '''
+      ______      
+ ____/     /_____ 
+'────┴─────┴────'|
+│               │|
+│               │|
+│               │|
+`─┬─┬──┬─┬──┬─┬─' 
+  \_\  \_\  \_\   
+'''
+map = '''
+'''
+
+# BJTs, MOSFETs: all the other packages
+[to92]
+text = '''
+ .-'""`-. 
+├───────┤\
+│       ││
+│       ││
+│       ││
+└┬──┬──┬┘"
+ │  │  │  
+/   │   \ 
+│   │   │ 
+│   │   │ 
+'''
+map = '''
+'''
+
+# BJTs, MOSFETs: TO-220 and the others with a screw hole (TO-126, TO-247...)
+[to220]
+text = '''
+  ┌───────┐
+  │   O   │
+  │       │
+ ,└───────┐
+/────────/│
+│        ││
+│        ││
+└┬─┬┬─┬┬─┬"
+ \V/\V/\V/ 
+  │  │  │  
+  │  │  │  
+'''
+map = '''
+'''
+
+
+# ___ capacitors ___
+
+[electrolytic]
+text_area = [2, 5, 1, 19]
+text = '''
+ .-.───────────────────.          
+/   \                   \─────────
+│   │                   │         
+│   │___________________│         
+\   / ─  >  ─  >  ─  >  /───────  
+ `-'───────────────────'          
+'''
+map = '''
+'''
+
+[film]
+text_area = [3, 1, 4, 17]
+text = '''
+  __________________ 
+ /                 /│
+┌─────────────────┐ │
+│                 │ │
+│                 │ │
+│                 │ │
+│                 │/ 
+└───┬───────────┬─┘  
+    │           │     
+'''
+map = '''
+'''
+
+[tantalum]
+text_area = [2, 2, 3, 12]
+text = '''
+ .-----._____    ┌────────
+/            '├─'         
+│             │           
+\             ├─.         
+ `-----------'   └────────
+'''
+map = '''
+'''
+
+
+# ___ inductors ___
+
+[inductor_toroid]
 text = '''
 '''
 map = '''
 '''
 
-[ind]
+
+# ___ diodes ___
+
+[diode]
 text = '''
+        .──────────────┬──┬─.        
+    +   │              │##│ │   -    
+────────┤              │##│ ├────────
+        │              │##│ │        
+        `──────────────┴──┴─'        
 '''
 map = '''
 '''
 
-[dio]
+# bridge rectifiers: the diodes with 'bridge' as type (or in the part)
+[bridge]
 text = '''
+  ______________ 
+ /─────────────'|
+/              │|
+│              │|
+│  +   AC   -  │|
+`─┬─┬┬─┬┬─┬┬─┬─' 
+  \V/\V/\V/\V/   
+   │  │  │  │    
+   │  │  │  │    
 '''
 map = '''
 '''
 
-[led]
+[led.shell]
 text = '''
+   _.──._   
+ .'      `. 
+/          \
+│          │
+│          │
+│          │
+[==========]
+   │    │   
+   │    │   
+  -│    │+  
+        │   
 '''
 map = '''
 '''
 
-[bjt]
+# drawn inside led.shell, with the color of the LED
+[led.inside]
 text = '''
+    *,
+__    
+│#] /│
+│/ [#│
+││  ││
 '''
 map = '''
 '''
 
-[mos]
+
+# ___ relays ___
+
+[relay]
+text_area = [3, 1, 4, 17]
 text = '''
+  __________________ 
+ /                 /│
+┌─────────────────┐ │
+│                 │ │
+│                 │ │
+│                 │ │
+│                 │/ 
+└──┬─┬─────────┬─┬┘  
+   │ │         │ │   
+   │           │      
 '''
 map = '''
 '''
 
-[rly]
+
+# ___ fuses ___
+
+[fuse]
 text = '''
+ ____                        ____ 
+│    ├──────────────────────┤    │
+│    │                   ^* │    │
+│    │- - - - - - - - - - - │    │
+│    │                      │    │
+│____├──────────────────────┤____│
 '''
 map = '''
 '''
 
-[fus]
-text = '''
-'''
-map = '''
-'''
 
-[pot]
-text = '''
-'''
-map = '''
-'''
+# ___ potentiometers ___
 
-[msc]
+[potentiometer]
 text = '''
 '''
 map = '''
