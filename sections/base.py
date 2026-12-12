@@ -13,6 +13,11 @@ class Section:
     BACKSPACE_KEYS = (curses.KEY_BACKSPACE, 127, 8)
     ENTER_KEYS = (10, 13, curses.KEY_ENTER)
 
+    # datasheet margins (also used by subclasses to place their art above it)
+    DATASHEET_SIDES_BORDER = 8
+    DATASHEET_LOWER_BORDER = 6
+    DATASHEET_MIN_WIDTH = 12    # narrower than this: datasheet not drawn
+
     def __init__(self, key: str, database: Database, pages: Pages):
         self.key = key
         self.database = database
@@ -47,6 +52,7 @@ class Section:
         self.last_selected_entry = 0
         self.datasheet_selected = None # None = no line selected, otherwise index of the field
         self._datasheet_n_fields = 0
+        self._art_bottom = 0    # first free row below the art (set by draw_art)
         
 
     def do_checks(self):
@@ -60,7 +66,7 @@ class Section:
 
 # ___ KEYPRESSES __________________________________________
     def handle_keypress(self, keypress):
-        if keypress == -1:      # no input: don't force a redraw
+        if keypress == -1:
             return
         if self.typing:
             self._handle_typing_key(keypress)
@@ -188,11 +194,10 @@ class Section:
         safe_addstr(win, self.searchbar_y + 1, self.searchbar_x + 8, text, color)
 
     def draw_datasheet(self, win):
-        SIDES_BORDER, LOWER_BORDER = (15, 6)
         DATASHEET_FILLER = '_'
         page_h, page_w = win.getmaxyx()
-        width = page_w - 2 * SIDES_BORDER
-        if width < 12:
+        width = page_w - 2 * self.DATASHEET_SIDES_BORDER
+        if width < self.DATASHEET_MIN_WIDTH:
             return
 
         entry = self._datasheet_entry()
@@ -208,8 +213,10 @@ class Section:
         lines = self._layout_datasheet(entry, width)
 
         # anchored to the bottom of the page; grows upwards
-        y = page_h - LOWER_BORDER - len(lines)
-        x = SIDES_BORDER
+        y = page_h - self.DATASHEET_LOWER_BORDER - len(lines)
+        # short page: slide down into the bottom margin rather than cover the art
+        y = min(max(y, self._art_bottom), page_h - 1 - len(lines))
+        x = self.DATASHEET_SIDES_BORDER
 
         for idx, key, chunk in lines:
             if y >= 1:  # don't draw over the title row

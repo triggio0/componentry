@@ -13,6 +13,19 @@ class Color(IntEnum):
     SEARCH_TEXT     = 8
     SEARCH_HINT     = 9
 
+    BLACK           = 101
+    BROWN           = 102
+    RED             = 103
+    ORANGE          = 104
+    YELLOW          = 105
+    GREEN           = 106
+    BLUE            = 107
+    VIOLET          = 108
+    GREY            = 109
+    WHITE           = 110
+    GOLD            = 111
+    SILVER          = 112
+
 _PALETTE = {
     Color.BASE:             (-1,  -1),
     Color.DARK:             (240, -1),
@@ -23,6 +36,19 @@ _PALETTE = {
     Color.HEADER_SELECTED:  (235, 252),
     Color.SEARCH_TEXT:      (-1,  238),
     Color.SEARCH_HINT:      (240, -1),
+
+    Color.BLACK:            (16,  -1),
+    Color.BROWN:            (130, -1),
+    Color.RED:              (196, -1),
+    Color.ORANGE:           (208, -1),
+    Color.YELLOW:           (226, -1),
+    Color.GREEN:            (46,  -1),
+    Color.BLUE:             (21,  -1),
+    Color.VIOLET:           (129, -1),
+    Color.GREY:             (245, -1),
+    Color.WHITE:            (255, -1),
+    Color.GOLD:             (178, -1),
+    Color.SILVER:           (250, -1),
 }
 
 
