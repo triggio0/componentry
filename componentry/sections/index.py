@@ -9,7 +9,7 @@ from .helpers import SECTION_NAMES
 from .menu import Menu, Option, TextInput, wrap_lines
 
 CREDITS = ["made by triggio0",
-           "repo: github.com/triggio0/electronics-catalogue"]
+           "repo: github.com/triggio0/componentry"]
 
 
 class Index(Section):
