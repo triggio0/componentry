@@ -8,4 +8,5 @@ class Inductor(Section):
         self.do_checks()
 
     def drawing_name(self, entry):
-        return "inductor_toroid" if entry.get("package") == "toroid" else "axial"
+        package = entry.get("package")
+        return f"inductor_{package}" if package in ("axial", "toroid") else "inductor_radial"

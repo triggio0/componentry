@@ -112,7 +112,7 @@ class Resistor(Section):
         elif key == curses.KEY_DOWN:
             self._change_band(-1)
         elif key in (ord("3"), ord("4"), ord("5")):
-            self.draft.texts["bands"] = chr(key)
+            self.draft.set_text("bands", chr(key))
             self.band = min(self.band, int(chr(key)) - 1)
         elif key in self.ENTER_KEYS:
             self._handle_draft_movement(curses.KEY_DOWN)
@@ -137,14 +137,14 @@ class Resistor(Section):
                 return options[0 if step > 0 else -1]
             return options[(options.index(current) + step) % len(options)]
 
-        entry, texts = self._art_entry(), self.draft.texts
+        entry, set_text = self._art_entry(), self.draft.set_text
         n_bands = self._n_bands_to_edit(entry)
         n_sig = 2 if n_bands <= 4 else 3
         if not self._n_bands(entry):
-            texts["bands"] = str(n_bands)
+            set_text("bands", str(n_bands))
 
         if self.band > n_sig:
-            texts["tolerance"] = edit_text("tolerance", following(TOLERANCES, self._tolerance(entry)))
+            set_text("tolerance", edit_text("tolerance", following(TOLERANCES, self._tolerance(entry))))
             return
 
         decoded = self._decode_resistance(entry, n_sig)
@@ -157,4 +157,4 @@ class Resistor(Section):
             digits[self.band] = following(options, digits[self.band] if decoded else None)
         digits[0] = digits[0] or 1      # it was a 0 Ω
         ohms = Decimal(int("".join(map(str, digits)))).scaleb(exp)
-        texts["resistance"] = edit_text("resistance", float(ohms))
+        set_text("resistance", edit_text("resistance", float(ohms)))

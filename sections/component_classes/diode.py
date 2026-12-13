@@ -1,4 +1,5 @@
 from ..base import Section
+from ..helpers import printed
 
 class Diode(Section):
     def __init__(self, key, database, pages):
@@ -10,3 +11,6 @@ class Diode(Section):
     def drawing_name(self, entry):
         text = f"{entry.get('type')} {entry.get('part')}".lower()
         return "bridge" if "bridge" in text else "diode"
+
+    def drawing_details(self, entry):
+        return {"printed": printed(entry, "part")}

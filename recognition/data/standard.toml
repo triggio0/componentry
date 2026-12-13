@@ -1,0 +1,51 @@
+# The usual values of a field, suggested after the ones that are already in the catalogue.
+
+[res]
+tolerance = ["5%", "1%", "2%", "10%", "0.5%", "0.1%", "20%"]
+power = ["250 mW", "125 mW", "500 mW", "100 mW", "63 mW", "1 W", "2 W", "3 W", "5 W", "10 W"]
+bands = ["4", "5", "6", "3"]
+package = ["axial", "0805", "0603", "1206", "0402", "1210", "2010", "2512", "0201", "MELF", "TO-220", "SIP"]
+
+[cap]
+voltage = ["50 V", "25 V", "16 V", "63 V", "100 V", "10 V", "6.3 V", "35 V", "250 V", "400 V", "450 V", "630 V", "1 kV"]
+type = ["ceramic", "electrolytic", "film", "tantalum", "polyester", "mica", "supercap"]
+package = ["radial", "axial", "box", "disc", "0805", "0603", "1206", "0402", "1210", "A", "B", "C", "D"]
+
+[ind]
+max_current = ["100 mA", "500 mA", "1 A", "2 A", "3 A", "5 A", "10 A"]
+package = ["axial", "radial", "toroid", "0805", "0603", "1206", "1210", "CD43", "CD54", "CD75", "CD105"]
+
+[dio]
+type = ["rectifier", "schottky", "zener", "signal", "fast", "bridge", "tvs", "germanium", "varicap", "diac"]
+
+[led]
+color = ["red", "green", "blue", "yellow", "white", "warm white", "orange", "rgb", "ir", "uv", "amber", "pink"]
+vf = ["2 V", "2.1 V", "2.2 V", "3.2 V", "1.2 V", "3.4 V"]
+current = ["20 mA", "10 mA", "30 mA", "60 mA", "150 mA", "350 mA"]
+size = ["5mm", "3mm", "8mm", "10mm", "0805", "0603", "1206", "0402", "5050", "2835", "3528", "5730"]
+
+[bjt]
+polarity = ["NPN", "PNP"]
+package = ["TO-92", "SOT-23", "TO-126", "TO-220", "TO-18", "TO-39", "TO-3", "TO-247", "TO-264", "TO-252", "SOT-89", "SOT-223", "SOT-323"]
+
+[mos]
+channel = ["N", "P"]
+package = ["TO-220", "SOT-23", "TO-92", "TO-247", "TO-252", "TO-263", "SO-8", "SOT-223", "SOT-89", "DIP-4", "TO-251"]
+
+[rly]
+coil_voltage = ["5 V", "12 V", "24 V", "3 V", "6 V", "9 V", "48 V", "230 V"]
+contact_rating = ["10A 250VAC", "16A 250VAC", "5A 250VAC", "8A 250VAC", "30A 250VAC", "3A 250VAC", "2A 30VDC", "1A 30VDC", "30A 14VDC"]
+config = ["SPDT", "DPDT", "SPST-NO", "SPST-NC", "DPST", "4PDT"]
+package = ["PCB-5pin", "PCB-8pin", "PCB-4pin", "DIP", "SIP", "socket", "automotive"]
+
+[fus]
+current = ["100 mA", "250 mA", "500 mA", "1 A", "2 A", "3.15 A", "5 A", "6.3 A", "10 A", "15 A", "20 A", "30 A"]
+voltage = ["250 V", "125 V", "32 V", "60 V", "30 V", "16 V"]
+type = ["fast", "slow", "resettable", "blade", "thermal"]
+package = ["5x20mm", "6x30mm", "ATO", "mini", "micro", "radial", "axial", "1206", "1812", "0805"]
+
+[pot]
+max_resistance = ["10 kΩ", "100 kΩ", "1 kΩ", "50 kΩ", "5 kΩ", "20 kΩ", "500 kΩ", "1 MΩ", "500 Ω", "100 Ω"]
+taper = ["linear", "log", "antilog"]
+type = ["rotary", "trimmer", "multiturn", "slide"]
+mounting = ["panel", "PCB", "SMD"]

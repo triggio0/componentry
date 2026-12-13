@@ -1,0 +1,99 @@
+# What a field says about the others: [section.column.value] other column = its value.
+# It is only a default: what you type and what comes from the code of the component win.
+
+[res.package]
+axial = { smd = "x" }
+0201 = { smd = "v", power = "50 mW" }
+0402 = { smd = "v", power = "63 mW" }
+0603 = { smd = "v", power = "100 mW" }
+0805 = { smd = "v", power = "125 mW" }
+1206 = { smd = "v", power = "250 mW" }
+1210 = { smd = "v", power = "500 mW" }
+2010 = { smd = "v", power = "750 mW" }
+2512 = { smd = "v", power = "1 W" }
+
+[cap.type]
+electrolytic = { polarized = "v" }
+tantalum = { polarized = "v" }
+ceramic = { polarized = "x" }
+film = { polarized = "x" }
+mica = { polarized = "x" }
+polyester = { polarized = "x" }
+supercap = { polarized = "v" }
+
+[cap.package]
+radial = { smd = "x" }
+axial = { smd = "x" }
+box = { smd = "x", type = "film" }
+disc = { smd = "x", type = "ceramic" }
+0201 = { smd = "v", type = "ceramic" }
+0402 = { smd = "v", type = "ceramic" }
+0603 = { smd = "v", type = "ceramic" }
+0805 = { smd = "v", type = "ceramic" }
+1206 = { smd = "v", type = "ceramic" }
+1210 = { smd = "v", type = "ceramic" }
+1812 = { smd = "v", type = "ceramic" }
+A = { smd = "v", type = "tantalum" }
+B = { smd = "v", type = "tantalum" }
+C = { smd = "v", type = "tantalum" }
+D = { smd = "v", type = "tantalum" }
+E = { smd = "v", type = "tantalum" }
+
+[ind.package]
+axial = { smd = "x" }
+radial = { smd = "x" }
+toroid = { smd = "x" }
+0402 = { smd = "v" }
+0603 = { smd = "v" }
+0805 = { smd = "v" }
+1206 = { smd = "v" }
+1210 = { smd = "v" }
+1812 = { smd = "v" }
+CD43 = { smd = "v" }
+CD54 = { smd = "v" }
+CD75 = { smd = "v" }
+CD105 = { smd = "v" }
+
+[led.color]
+red = { vf = "2 V", current = "20 mA" }
+orange = { vf = "2.1 V", current = "20 mA" }
+amber = { vf = "2.1 V", current = "20 mA" }
+yellow = { vf = "2.1 V", current = "20 mA" }
+green = { vf = "2.2 V", current = "20 mA" }
+blue = { vf = "3.2 V", current = "20 mA" }
+white = { vf = "3.2 V", current = "20 mA" }
+"warm white" = { vf = "3.2 V", current = "20 mA" }
+pink = { vf = "3.2 V", current = "20 mA" }
+uv = { vf = "3.4 V", current = "20 mA" }
+ir = { vf = "1.2 V", current = "20 mA" }
+
+[led.size]
+3mm = { smd = "x" }
+5mm = { smd = "x" }
+8mm = { smd = "x" }
+10mm = { smd = "x" }
+0402 = { smd = "v" }
+0603 = { smd = "v" }
+0805 = { smd = "v" }
+1206 = { smd = "v" }
+2835 = { smd = "v", current = "60 mA" }
+3528 = { smd = "v" }
+5050 = { smd = "v", current = "60 mA" }
+5730 = { smd = "v", current = "150 mA" }
+
+[fus.package]
+5x20mm = { voltage = "250 V" }
+6x30mm = { voltage = "250 V" }
+ATO = { voltage = "32 V", type = "blade" }
+mini = { voltage = "32 V", type = "blade" }
+micro = { voltage = "32 V", type = "blade" }
+maxi = { voltage = "32 V", type = "blade" }
+
+[fus.type]
+blade = { voltage = "32 V" }
+
+[pot.type]
+trimmer = { taper = "linear", mounting = "PCB" }
+multiturn = { taper = "linear", mounting = "PCB" }
+rotary = { mounting = "panel" }
+slide = { mounting = "panel" }

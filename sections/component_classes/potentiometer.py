@@ -8,4 +8,10 @@ class Potentiometer(Section):
         self.do_checks()
 
     def drawing_name(self, entry):
-        return "potentiometer"
+        kind = entry.get("type")
+        if kind == "slide":
+            return "potentiometer_slide"
+        # the multiturn ones for panels have a shaft
+        if kind == "trimmer" or (kind == "multiturn" and entry.get("mounting") != "panel"):
+            return "potentiometer_trimmer"
+        return "potentiometer_rotary"

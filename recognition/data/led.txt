@@ -1,0 +1,19 @@
+# values : parts that have them          (color  vf  current  size  smd, "-" = unknown)
+# a description like "red 5mm" or "940nm" is read by codes.py
+
+ir     1.35V 100mA 5mm  x : TSAL6100 TSAL6200 TSAL6400 TSAL7400
+ir     1.35V 100mA 3mm  x : TSAL4400
+ir     1.5V  100mA 5mm  x : TSHG6400 TSHF5410 SFH4545
+ir     1.2V  20mA  5mm  x : IR333 IR333-A IR333C LD274 LD271
+ir     1.2V  20mA  3mm  x : IR204 IR204-A SFH409
+rgb    5V    60mA  5050 v : WS2812 WS2812B WS2813 SK6812 APA102
+rgb    5V    36mA  2020 v : WS2812C-2020 SK6805-2020
+rgb    12V   60mA  5050 v : WS2815
+rgb    5V    60mA  5mm  x : PL9823 APA106
+red    1.95V 20mA  5mm  x : WP7113ID WP7113SRD L-53ID L-53SRD TLHR5400 TLHR6400 HLMP-4700
+green  2.2V  20mA  5mm  x : WP7113GD WP7113SGD L-53GD TLHG5400 TLHG6400
+yellow 2.1V  20mA  5mm  x : WP7113YD L-53YD TLHY5400 TLHY6400
+blue   3.2V  20mA  5mm  x : WP7113QBC WP7113PBC
+red    1.95V 20mA  3mm  x : WP710A10ID L-934ID TLHR4400 TLHR4200 HLMP-1700
+green  2.2V  20mA  3mm  x : WP710A10GD L-934GD TLHG4400 TLHG4200
+yellow 2.1V  20mA  3mm  x : WP710A10YD L-934YD TLHY4400 TLHY4200

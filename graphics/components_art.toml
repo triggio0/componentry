@@ -2,7 +2,7 @@
 # each section chooses one for every component (see drawing_name in sections/component_classes).
 # Leave text empty for the ones still to draw: nothing is shown.
 # text_area = [row, column, height, width] (from 0): the free space for what is printed on the
-# component (capacitors, relays). Update it if you change the drawing; without it nothing is printed.
+# component (capacitors, relays, diodes). Update it if you change the drawing; without it nothing is printed.
 
 
 # ___ sections ___
@@ -14,9 +14,18 @@ text = '''
 map = '''
 '''
 
-# index
-[idx]
+# index: shown only if there is a lot of empty space
+[flip_flop]
 text = '''
+D___________      ____      ____Q
+      |    _|)o  |   _|)o  |     
+     _|_  |    |)o  |    |)o     
+     \ /  |    \/   |    \/      
+xemu  O   |    /\   |    /\      
+      |___|_   |)o  |_   |)o    _
+          |_|)o  |__|_|)o  |____Q
+CLK_______|         |            
+          '---|>o___|
 '''
 map = '''
 '''
@@ -31,7 +40,7 @@ map = '''
 
 # ___ shared by several components ___
 
-# resistors (+ color bands), inductors, axial fuses
+# resistors (+ color bands), axial fuses
 [axial]
 text = '''
        .───.                 .───.       
@@ -172,6 +181,43 @@ map = '''
 
 # ___ inductors ___
 
+# also the smd ones, until they have their own
+[inductor_radial]
+text = '''
+.──────────────,
+`──────────────'
+ (============) 
+ (============) 
+ (============) 
+ (============) 
+ (===,========) 
+.───/──────────,
+`───┴┬────┬────'
+     │    │     
+     │    │     
+'''
+map = '''
+'''
+
+[inductor_axial]
+text = '''
+      │      
+      │      
+.─────┴──┬──,
+`────────\──'
+ (=========) 
+ (=========) 
+ (=========) 
+ (=========) 
+ (=========) 
+.──/────────,
+`──┴──┬─────'
+      │      
+      │      
+'''
+map = '''
+'''
+
 [inductor_toroid]
 text = '''
 '''
@@ -182,6 +228,7 @@ map = '''
 # ___ diodes ___
 
 [diode]
+text_area = [1, 9, 3, 14]
 text = '''
         .──────────────┬──┬─.        
     +   │              │##│ │   -    
@@ -194,6 +241,7 @@ map = '''
 
 # bridge rectifiers: the diodes with 'bridge' as type (or in the part)
 [bridge]
+text_area = [2, 1, 2, 14]
 text = '''
   ______________ 
  /─────────────'|
@@ -275,7 +323,39 @@ map = '''
 
 # ___ potentiometers ___
 
-[potentiometer]
+# trimmers, also the multiturn ones
+[potentiometer_trimmer]
+text = '''
+  _________(I/I)__ 
+ /         |___| /│
+,───────────────; │
+│               │ │
+│               │ │
+│       v       │ │
+│  3-\/\2/\/-1  │/ 
+`───┬────┬────┬─'  
+    │    │    │    
+'''
+map = '''
+'''
+
+[potentiometer_rotary]
+text = '''
+     ___     
+    (_/_)    
+    │TTT│    
+    │|||│    
+  __\LLL/___ 
+ /  [___]  /│
+,─────────; │
+│ .  .  . │/ 
+`─┼──┼──┼─'  
+  0  0  0    
+'''
+map = '''
+'''
+
+[potentiometer_slide]
 text = '''
 '''
 map = '''

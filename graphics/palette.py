@@ -12,6 +12,7 @@ class Color(IntEnum):
     HEADER_SELECTED = 7
     SEARCH_TEXT     = 8
     SEARCH_HINT     = 9
+    BACKGROUND      = 10
 
     BLACK           = 101
     BROWN           = 102
@@ -37,6 +38,7 @@ _PALETTE = {
     Color.HEADER_SELECTED:  (235, 252),
     Color.SEARCH_TEXT:      (-1,  238),
     Color.SEARCH_HINT:      (240, -1),
+    Color.BACKGROUND:       (238, -1),
 
     Color.BLACK:            (16,  -1),
     Color.BROWN:            (130, -1),

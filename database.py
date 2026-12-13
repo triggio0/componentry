@@ -154,28 +154,66 @@ class Database:
         """Returns the id of the new entry."""
         self._check_columns(section, component)
 
-        names = ", ".join(f'"{c}"' for c in component)
-        marks = ", ".join("?" for _ in component)
-        cursor = self.conn.execute(
-            f'INSERT INTO "{section}" ({names}) VALUES ({marks})',
-            list(component.values()),
-        )
+        entry_id = self._insert(section, component)
         self.conn.commit()
-        return cursor.lastrowid
+        return entry_id
+
+    def _insert(self, section, values) -> int:
+        names = ", ".join(f'"{c}"' for c in values)
+        marks = ", ".join("?" for _ in values)
+        return self.conn.execute(f'INSERT INTO "{section}" ({names}) VALUES ({marks})',
+                                 list(values.values())).lastrowid
 
     def update_entry(self, section: str, entry_id: int, changes: dict):
         """Changes only the given columns."""
         self._check_columns(section, changes)
         if not changes:
             return
+        self._update(section, entry_id, changes)
+        self.conn.commit()
+
+    def _update(self, section, entry_id, changes):
         assignments = ", ".join(f'"{c}" = ?' for c in changes)
         self.conn.execute(f'UPDATE "{section}" SET {assignments} WHERE id = ?',
                           [*changes.values(), entry_id])
-        self.conn.commit()
 
     def delete_entry(self, section: str, entry_id: int):
         self.conn.execute(f'DELETE FROM "{section}" WHERE id = ?', [entry_id])
         self.conn.commit()
+
+    # many entries at once, for transfer.py: if something goes wrong nothing changes
+    def apply_changes(self, changes, delete_missing=False):
+        """changes: a list of transfer.SectionChanges."""
+        with self.conn:
+            for change in changes:
+                if delete_missing:
+                    self.conn.executemany(f'DELETE FROM "{change.section}" WHERE id = ?',
+                                          [(entry_id,) for entry_id in change.missing])
+                for entry_id, values in change.changed.items():
+                    self._update(change.section, entry_id, values)
+                # the ones without an id last, so they don't take the id of another one
+                for values in sorted(change.new, key=lambda values: "id" not in values):
+                    self._insert(change.section, values)
+
+    def replace_sections(self, sections: dict[str, list[dict]]):
+        with self.conn:
+            for section, entries in sections.items():
+                self.conn.execute(f'DELETE FROM "{section}"')
+                for entry in entries:
+                    self._insert(section, entry)
+
+    def save_copy(self, path):
+        copy = sqlite3.connect(path)
+        try:
+            self.conn.backup(copy)
+        finally:
+            copy.close()
+
+    def count(self, section: str) -> int:
+        return self.conn.execute(f'SELECT COUNT(*) FROM "{section}"').fetchone()[0]
+
+    def total_qty(self, section: str) -> int:
+        return self.conn.execute(f'SELECT COALESCE(SUM(qty), 0) FROM "{section}"').fetchone()[0]
 
     def get_entry(self, section: str, entry_id: int) -> dict:
         return dict(self.conn.execute(f'SELECT * FROM "{section}" WHERE id = ?', [entry_id]).fetchone())
@@ -188,6 +226,16 @@ class Database:
             f'SELECT "{column}" FROM "{section}" WHERE "{column}" IS NOT NULL AND "{column}" != \'\' '
             f'GROUP BY "{column}" ORDER BY COUNT(*) DESC, "{column}" LIMIT ?', [limit])
         return [r[0] for r in rows]
+
+    def entries_named(self, section: str, column: str, names, except_id=None) -> list[dict]:
+        """The entries with one of these names in a column, in any case. Last added first."""
+        if column not in self.columns(section):
+            raise ValueError(f"{section!r} has no column {column!r}")
+        marks = ", ".join("UPPER(?)" for _ in names)
+        rows = self.conn.execute(
+            f'SELECT * FROM "{section}" WHERE UPPER("{column}") IN ({marks}) AND id IS NOT ? ORDER BY id DESC',
+            [*names, except_id])
+        return [dict(r) for r in rows]
 
     @staticmethod
     def _kinds(section):

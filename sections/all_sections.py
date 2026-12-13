@@ -1,4 +1,6 @@
 from .base import Section
+from .cover import Cover
+from .index import Index
 from .component_classes.resistor import Resistor
 from .component_classes.capacitor import Capacitor
 from .component_classes.inductor import Inductor
@@ -12,6 +14,8 @@ from .component_classes.potentiometer import Potentiometer
 from .component_classes.miscellaneous import Miscellaneous
 
 CLASS_NAMES = {
+    "cvr": Cover,
+    "idx": Index,
     "res": Resistor,
     "cap": Capacitor,
     "ind": Inductor,

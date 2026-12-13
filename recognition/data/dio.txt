@@ -1,0 +1,59 @@
+# values : parts that have them          (type  max_voltage  max_current  smd, "-" = unknown)
+# marking PART : what is printed on the SMD version of it
+# the numbered families (1N400x, zeners, SS14, MBR...) are in families.py
+
+signal   100V 200mA x : 1N4148 1N914 1N914A 1N914B 1N4448
+signal   75V  200mA x : 1N4151
+signal   50V  200mA x : 1N4150
+signal   120V 200mA x : BAV19
+signal   200V 200mA x : BAV20
+signal   250V 200mA x : BAV21
+signal   100V 150mA v : 1N4148W 1N4148WS 1N4148WT 1N4448W LL4148 LL4448
+signal   100V 200mA v : MMBD4148 MMBD914 MMBD7000
+signal   100V 215mA v : BAS16 BAV99 BAV70 BAW56
+signal   100V 250mA v : BAS316
+signal   120V 200mA v : BAS19
+signal   200V 200mA v : BAS20 BAV102
+signal   250V 200mA v : BAS21 BAV103
+germanium 60V 50mA  x : 1N34A 1N34
+germanium 40V 50mA  x : 1N60 1N60P
+germanium 115V 50mA x : OA91 OA95
+germanium 45V 35mA  x : AA119
+
+schottky 70V  15mA  x : 1N5711
+schottky 60V  15mA  x : 1N6263
+schottky 100V 100mA x : BAT41
+schottky 30V  200mA x : BAT42 BAT43 BAT85
+schottky 100V 150mA x : BAT46
+schottky 40V  350mA x : BAT48 SD103A
+schottky 50V  200mA x : BAT86
+schottky 30V  200mA v : BAT54 BAS85
+schottky 100V 150mA v : BAT46W BAT46J
+schottky 4V   30mA  v : BAT17
+schottky 10V  3A    v : BAT60A
+schottky 40V  120mA v : BAS40
+schottky 70V  70mA  v : BAS70
+schottky 40V  350mA v : SD103AW
+schottky 40V  30mA  v : RB751V40 RB751
+
+fast 400V  1A x : BA157 BYV26B
+fast 600V  1A x : BA158 BYV26C
+fast 1000V 1A x : BA159 BYV26E
+fast 200V  1A x : BYV26A
+fast 800V  1A x : BYV26D
+fast 200V  2A x : BYV27-200
+fast 200V  8A x : BYW29-200
+rectifier 1250V 1A x : BY127
+rectifier 1500V 3A x : BY228
+rectifier 1300V 3A x : BY255
+rectifier 12000V 350mA x : HVM12 CL01-12
+diac 32V - x : DB3
+diac 40V - x : DB4
+
+marking 1N4148W  : T4
+marking BAS16    : A6
+marking BAV99    : A7
+marking BAV70    : A4
+marking BAW56    : A1
+marking BAT54    : KL1 KL2 KL3 KL4 L4P L42 L43 L44
+marking MMBD4148 : 5H

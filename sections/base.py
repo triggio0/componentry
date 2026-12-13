@@ -4,8 +4,10 @@ from rendering.component_drawings import Drawing, get_drawing
 from database import Database
 from graphics.palette import Color
 from .helpers import format_entries, format_entry, edit_text, parse_value, \
-                     BOOL_COLS, LARGE_WORDS, Pages
+                     BOOL_COLS, LARGE_WORDS, SECTION_NAMES, Pages
 from .draft import Draft
+from recognition import Match, complete_number, implied, part_names, recognize, section_of, standard_values
+from dataclasses import replace
 import logging
 import textwrap
 
@@ -15,6 +17,8 @@ import textwrap
 class Section:
     BACKSPACE_KEYS = (curses.KEY_BACKSPACE, 127, 8)
     ENTER_KEYS = (10, 13, curses.KEY_ENTER)
+    is_cover = False            # True = the book is closed
+    go_to: str | None = None    # set it to the key of a section to open that one
     ART_VERTICAL_BIAS = 0.4     # 0 = right below the title, 1 = right above the datasheet
 
     # datasheet margins (also used by subclasses to place their art above it)
@@ -65,6 +69,10 @@ class Section:
         self.action = None      # None, or the pressed button: "add", "delete", "edit"
         self.button = 0         # highlighted one, index in _buttons()
         self.draft: Draft | None = None     # what is being typed, only while adding/editing
+        # where the code printed on the component goes. "code" is not in the database: it's a field
+        # that exists only while adding, to fill in the other ones
+        columns = database.column_types(key) if key in SECTION_NAMES else {}
+        self.code_field = next((name for name in ("part", "name") if name in columns), "code")
         self.error = ""
         self._target_id = None  # id of the component to delete/edit
         self._id_to_select = None   # makes update() select this component in the table
@@ -83,6 +91,11 @@ class Section:
     def captures_keys(self):
         """True when letters are not shortcuts (e.g. [a]/[d] to change section)."""
         return self.typing or self.on_left_page
+
+    @property
+    def uses_esc(self):
+        """True when [esc] goes one step back here, otherwise it's to quit."""
+        return self.captures_keys
 
 # ___ KEYPRESSES __________________________________________
     def handle_keypress(self, keypress):
@@ -169,12 +182,14 @@ class Section:
         elif 32 <= key <= 126:
             self.draft.type(chr(key))
         elif 128 <= key <= 255:
-            self._type_utf8_byte(key)
+            char = self._utf8_char(key)
+            if char: self.draft.type(char)
         else:
             self._handle_draft_movement(key)
 
     def _change_field(self, step):
-        """Left/right on a field: -1/+1 for the quantity, previous/next suggestion for the others."""
+        """Left/right on a field: -1/+1 for the quantity, previous/next suggestion for the others.
+        The first suggestion is the one that completes what is being typed."""
         if self.draft.field != "qty":
             self.draft.cycle(step)
             return
@@ -191,13 +206,16 @@ class Section:
             self.draft.move(-1)
         self.button = 0
 
-    def _type_utf8_byte(self, byte):
+    def _utf8_char(self, byte) -> str:
+        """The character that this byte completes, "" if the rest is still to come."""
         self._utf8 += bytes([byte])
+        char = ""
         try:
-            self.draft.type(self._utf8.decode("utf-8"))
+            char = self._utf8.decode("utf-8")
         except UnicodeDecodeError:
-            if len(self._utf8) < 4: return  # the rest of the character is still to come
+            if len(self._utf8) < 4: return ""
         self._utf8 = b""
+        return char
 
 # ___ ACTIONS (add, delete, edit) _________________________
     def _buttons(self):
@@ -223,11 +241,12 @@ class Section:
 
         fields = [col for col in self.database.columns(self.key) if col != "id"]
         if name == "add":
+            fields = [self.code_field, *(col for col in fields if col != self.code_field)]
             texts = {col: "" for col in fields}
         else:
             entry = self.database.get_entry(self.key, self._target_id)
             texts = {col: edit_text(col, entry[col]) for col in fields}
-        self.draft = Draft(texts, self.get_suggestions, self._art_editable)
+        self.draft = Draft(texts, self._autofill, self._suggestions, self._tidy, self._art_editable)
         self.button = 0
 
     def _end_action(self):
@@ -244,14 +263,15 @@ class Section:
         self.on_left_page = False
 
     def _confirm_draft(self):
-        if not any(text.strip() for text in self.draft.texts.values()):
+        types = self.database.column_types(self.key)
+        names = [name for name in self.draft.names if name in types]
+        if not any(self.draft.texts[name].strip() for name in names):
             self.error = "fill in at least one field"
             return
 
         # when editing only the changed fields are written: the others keep their exact value
-        types = self.database.column_types(self.key)
         values = {}
-        for name in (self.draft.names if self.action == "add" else self.draft.changed()):
+        for name in (names if self.action == "add" else self.draft.changed()):
             try:
                 values[name] = parse_value(name, types[name], self.draft.texts[name])
             except ValueError as e:
@@ -268,13 +288,59 @@ class Section:
         self._end_action()
         self.on_left_page = False
 
-    def get_suggestions(self, name) -> list[str]:
-        """What left/right offer for a field while adding/editing; [] = text input only.
-        Default: the values already in the catalogue, most used first. Components can override
-        it, also looking at the other fields typed so far (self.draft.texts)."""
-        if name == "qty": return []
+# ___ AUTOCOMPLETE (while adding/editing) _________________
+    def _recognize(self, code) -> tuple[Match | None, list[dict]]:
+        """(what is known about a code, the components of the catalogue that have it).
+        What you wrote in the catalogue counts more than the built-in data."""
+        if not code.strip():
+            return None, []
+        match = recognize(self.key, code)
+        if self.code_field == "code":
+            return match, []
+        names = {code.strip(), match.name if match and match.name else code.strip()}
+        owned = self.database.entries_named(self.key, self.code_field, names, except_id=self._target_id)
+        if owned:
+            values = {name: edit_text(name, value) for name, value in owned[0].items()
+                      if name not in ("id", "qty", "notes", self.code_field) and value not in (None, "")}
+            if match is None:
+                match = Match(owned[0][self.code_field])
+            from_marking = match.name == match.known_as     # then the package is surely the SMD one
+            match = replace(match, values={**values, **match.values} if from_marking
+                            else {**match.values, **values}, guessed=False)
+        return match, owned
+
+    def _autofill(self, texts) -> dict[str, str]:
+        """What the other fields should be, given the typed ones."""
+        match, _ = self._recognize(texts.get(self.code_field, ""))
+        found = dict(match.values) if match else {}
+        typed = {name: text for name, text in texts.items() if text}
+        return {**implied(self.key, {**found, **typed}), **found}
+
+    def _suggestions(self, name, typed) -> list[str]:
+        """What left/right offer for a field, best first; [] = text input only.
+        Draft keeps only the ones that match what is being typed."""
+        if name in ("qty", "notes"): return []
         if name in BOOL_COLS: return ["v", "x"]
-        return [edit_text(name, value) for value in self.database.common_values(self.key, name)]
+        if name == "code": return part_names(self.key)
+        used = [edit_text(name, value) for value in self.database.common_values(self.key, name)]
+        if name == self.code_field: return used + part_names(self.key)
+        return complete_number(name, typed) + used + standard_values(self.key, name)
+
+    def _tidy(self, name, text) -> str:
+        """Called when the cursor leaves a field: 'bc547' -> 'BC547', '1AM' -> 'MMBT3904'."""
+        if name != self.code_field: return text
+        match, _ = self._recognize(text)
+        if match is None or match.name is None: return text
+        same = match.name.upper() == text.strip().upper()
+        return text.strip() if same and not text.islower() else match.name
+
+    def _completion(self) -> str:
+        """The rest of the first suggestion, shown after the cursor. Not for numbers: 47 could be
+        both 47 nF and 47 µF."""
+        types = self.database.column_types(self.key)
+        if types.get(self.draft.field, "TEXT").startswith("TEXT"):
+            return self.draft.completion
+        return ""
 
 # ___ SIZING FOR DRAWS ____________________________________
     def _generate_table_sizing(self, page):
@@ -408,6 +474,7 @@ class Section:
         sel = self.datasheet_selected
         if self.draft is not None:
             sel = list(entry).index(self.draft.field) if self.draft.field else None
+        autofilled = self.draft.autofilled if self.draft is not None else ()
 
         lines = self._layout_datasheet(entry, width)
 
@@ -430,9 +497,13 @@ class Section:
                     filler = " " + DATASHEET_FILLER * filler_w + " "
                     safe_addstr(win, y, x, key, text_color)
                     safe_addstr(win, y, x + len(key), filler, filler_color)
-                    safe_addstr(win, y, x + len(key) + len(filler), chunk, text_color)
+                    value_color = Color.BASE if key in autofilled else text_color
+                    safe_addstr(win, y, x + len(key) + len(filler), chunk, value_color)
                     if self.draft is not None and key == self.draft.field:
                         self._draw_input(win, y, x + len(key) + len(filler), chunk)
+                    if self.draft is not None and key == self.code_field:
+                        mark, color = self._code_mark()
+                        safe_addstr(win, y, x + width + 4, mark, color)     # after the arrows
                 else:    # continuation line: just the value, still right-aligned
                     safe_addstr(win, y, x + width - len(chunk), chunk, text_color)
             y += 1
@@ -440,9 +511,12 @@ class Section:
     def _draw_input(self, win, y, x, chunk):
         """Colors the text input inside an already drawn chunk (see _input_chunk) and, if
         left/right change it, adds the arrows after it, in the margin: 'text  <>'."""
-        text = chunk[:-1]
+        completion = self._completion()
+        n_after = len(completion) if completion and chunk.endswith(completion) else 1
+        text, after = chunk[:-n_after], chunk[-n_after:]
         safe_addstr(win, y, x, text, Color.SEARCH_TEXT)
-        safe_addstr(win, y, x + len(text), " ", Color.HEADER_SELECTED)   # cursor
+        safe_addstr(win, y, x + len(text), after, Color.DARK)
+        safe_addstr(win, y, x + len(text), after[0], Color.HEADER_SELECTED)   # cursor
         if self.draft.has_suggestions or self.draft.field == "qty":
             safe_addstr(win, y, x + len(chunk) + 1, "<>", Color.BASE)
 
@@ -498,7 +572,44 @@ class Section:
             return self.error, Color.RED
         if self.action == "delete":
             return f"delete component {self._target_id}?", Color.BASE
+        if self.draft is not None:
+            return self._draft_message()
         return "", Color.BASE
+
+    def _draft_message(self):
+        """What is known about the code or, on the other fields, the suggestions."""
+        code = self.draft.texts.get(self.code_field, "").strip()
+        match, owned = self._recognize(code)
+        if self.draft.field == self.code_field and (code or not self.draft.has_suggestions):
+            if not code: return "type the code printed on the component", Color.SEARCH_HINT
+            if match is not None: return self._match_message(match, owned)
+            other = section_of(code, other_than=self.key)
+            if other: return f"! {code.upper()} goes in {SECTION_NAMES[other]}", Color.ORANGE
+            if self.draft.completes:
+                return "x " + "  ".join(self.draft.suggestions[:20]), Color.SEARCH_HINT
+            return "x not recognized", Color.ORANGE
+        if self.draft.on_buttons and code and match is None and self.code_field == "code":
+            return f"{code} is not recognized: it won't be saved", Color.ORANGE
+        if self.draft.field not in (None, "qty") and self.draft.has_suggestions:
+            return "  ".join(self.draft.suggestions[:20]), Color.SEARCH_HINT
+        return "", Color.BASE
+
+    @staticmethod
+    def _match_message(match: Match, owned: list[dict]):
+        text, color = "v recognized", Color.GREEN
+        if match.known_as and match.known_as != match.name: text += f" as {match.known_as}"
+        elif match.name: text += f": {match.name}"
+        if match.guessed: text, color = "~ guessed from the name, check it", Color.YELLOW
+        if match.unknown_words: text, color = f"~ ignored: {' '.join(match.unknown_words)}", Color.YELLOW
+        if owned: text += f" - you already have {sum(entry['qty'] for entry in owned)}"
+        return text, color
+
+    def _code_mark(self):
+        code = self.draft.texts[self.code_field].strip()
+        match, _ = self._recognize(code)
+        if not code: return "", Color.BASE
+        if match is None: return "x", Color.ORANGE
+        return ("~", Color.YELLOW) if match.guessed or match.unknown_words else ("v", Color.GREEN)
 
     def _draw_hints(self, win, x=0):
         """The available keys, centered on the last row of the page (from column x on).
@@ -534,13 +645,15 @@ class Section:
                 hints.insert(0, ("↑", "drawing"))
             if self.draft.field == "qty":
                 hints.insert(0, ("←→", "-1/+1"))
+            elif self._completion():
+                hints.insert(0, ("→", "complete"))
             elif self.draft.has_suggestions:
                 hints.insert(0, ("←→", "suggestions"))
             return hints
 
         change_section = ("a/d", "section")
         if not self.columns:
-            return [change_section]
+            return [change_section, ("esc", "quit")]
         if not self.all_entries:
             hints = [("enter", "add"), change_section]
         elif self.selected_entry == -1:     # on the header
@@ -551,7 +664,7 @@ class Section:
                 hints.insert(2, ("↑", "sort"))
         if self.searchbar_buffer:           # otherwise the searchbar itself says it
             hints.insert(1, ("s", "edit search"))
-        return hints
+        return hints + [("esc", "quit")]
 
 
 # ___ LOGIC / HELPERS _____________________________________
@@ -617,6 +730,7 @@ class Section:
         types = self.database.column_types(self.key)
         values = {}
         for name, text in self.draft.texts.items():
+            if name not in types: continue
             try:
                 values[name] = parse_value(name, types[name], text)
             except ValueError:
@@ -645,8 +759,11 @@ class Section:
         return lines
 
     def _input_chunk(self, text, width):
-        """The text being typed and a cell for the cursor. Always one line: of a long text
-        only the end is visible."""
+        """The text being typed and a cell for the cursor or, if there is space, what would complete
+        it (the cursor is on its first letter). Always one line: of a long text only the end is visible."""
+        completion = self._completion()
+        if completion and len(text) + len(completion) <= width:
+            return text + completion
         text_w = max(1, width - 1)
         if len(text) > text_w:
             text = "…" + text[len(text) - text_w + 1:]
@@ -732,6 +849,7 @@ class Section:
 
     
     def handle_section_keypress(self, keypress): return False
+    def on_leave(self): ...     # another section is about to be opened
 
     # the drawing (entry: the component, formatted as in the table; {} if there is none)
     def drawing_name(self, entry) -> str | None:

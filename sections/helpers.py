@@ -5,6 +5,12 @@ from pathlib import Path
 from database import parse_quantity
 
 
+SECTION_NAMES = {       # in the order of the index
+    "res": "Resistors", "cap": "Capacitors", "ind": "Inductors", "dio": "Diodes", "led": "LEDs",
+    "bjt": "BJTs", "mos": "MOSFETs", "rly": "Relays", "fus": "Fuses", "pot": "Potentiometers",
+    "msc": "Miscellaneous",
+}
+
 SI_STEPS = [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""),
             (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")]
 
