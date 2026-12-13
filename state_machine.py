@@ -5,28 +5,14 @@ from rendering.cover import draw_cover, cover_shift
 from rendering.page_turn import PageTurn
 from rendering.quit_prompt import QuitPrompt
 from sections.base import Pages
-from sections.all_sections import create_section
+from sections.all_sections import SECTION_CLASSES, create_section
 from database import Database
 
 
-
 class Application:
-
-    SECTION_KEYS = ["cvr", "idx", "res", "cap", "ind", "dio", "led", "bjt", "mos", "rly", "fus", "pot", "msc"] # todo: remove?
-
-# resistors
-# capacitors
-# inductors
-# diodes
-# LEDs
-# BJTs
-# MOSFETs
-# relays
-# potentiometers
-# miscellaneous
+    SECTION_KEYS = list(SECTION_CLASSES)    # in the order of the pages
 
     def __init__(self, stdscr):
-
         self.running = True     # False = the user wants to quit
         self.quit_prompt: QuitPrompt | None = None      # only while it's open
 
@@ -41,15 +27,13 @@ class Application:
 
         # sections
         self.sections = {key: create_section(key, db, self.pages_win) for key in self.SECTION_KEYS}
-        
 
     @property
     def current_section(self):
         return self.sections[self.SECTION_KEYS[self.current_section_indx]]
 
     def _go_to_section(self, indx: int):
-        if indx < 0 : indx = 0
-        elif indx > (len(self.SECTION_KEYS) - 1): indx = len(self.SECTION_KEYS) - 1
+        indx = max(0, min(indx, len(self.SECTION_KEYS) - 1))
         if indx == self.current_section_indx: return
         self.current_section.on_leave()
         was_cover, forward = (self.current_section.is_cover, indx > self.current_section_indx)
@@ -59,34 +43,16 @@ class Application:
             self.page_turn = PageTurn(self.book_win, self.outside, forward, shift)
         self.chrome_dirty = True
 
-
-
     def _build_screen(self):
         fill_background(self.stdscr)
         self.stdscr.noutrefresh()
         self.book_win = generate_book_window(self.stdscr)
         self.tabs_win = generate_tabs_window(self.book_win)
-        self.pages_win = Pages(generate_pages_windows(self.book_win))
+        self.pages_win = Pages(*generate_pages_windows(self.book_win))
         self.page_turn: PageTurn | None = None  # only while a page is turning
         self.outside = []       # the cells of book_win around the book, see draw_around_book
         self.chrome_dirty = True
 
-
-    # def update(self, keypress):
-        # if keypress == -1:
-        #     pass
-        # elif keypress == curses.KEY_RESIZE:
-        #     self.stdscr.clear()
-        #     self._build_screen()
-        #     self.stdscr.noutrefresh()
-        # elif self.current_section.typing:
-        #     self.current_section.handle_keypress(keypress)
-        # elif keypress == ord('a'):
-        #     self._go_to_section(self.current_section_indx - 1)
-        # elif keypress == ord('d'):
-        #     self._go_to_section(self.current_section_indx + 1)
-        # else:
-        #     self.current_section.handle_keypress(keypress)
     def update(self, keypress):
         if self.quit_prompt is not None and keypress not in (-1, curses.KEY_RESIZE):
             self._handle_quit_prompt_key(keypress)
@@ -159,11 +125,3 @@ class Application:
             self.tabs_win.noutrefresh()
             self.pages_win.left.noutrefresh()
             self.pages_win.right.noutrefresh()
-            
-
-        
-
-
-
-        
-

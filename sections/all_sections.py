@@ -1,4 +1,3 @@
-from .base import Section
 from .cover import Cover
 from .index import Index
 from .component_classes.resistor import Resistor
@@ -13,7 +12,7 @@ from .component_classes.fuse import Fuse
 from .component_classes.potentiometer import Potentiometer
 from .component_classes.miscellaneous import Miscellaneous
 
-CLASS_NAMES = {
+SECTION_CLASSES = {     # in the order of the pages
     "cvr": Cover,
     "idx": Index,
     "res": Resistor,
@@ -30,5 +29,4 @@ CLASS_NAMES = {
 }
 
 def create_section(key, db, pages):
-    cls = CLASS_NAMES.get(key, Section)
-    return cls(key, db, pages)
+    return SECTION_CLASSES[key](key, db, pages)

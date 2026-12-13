@@ -6,7 +6,7 @@ DB_PATH = Path(__file__).resolve().parent / "catalogue.db"
 
 SCHEMAS = {
     "res": [("resistance", "REAL"),
-            ("tolerance", "REAL"), 
+            ("tolerance", "REAL"),
             ("power", "REAL"),
             ("bands", "INTEGER"),
             ("smd", "INTEGER"),
@@ -320,4 +320,3 @@ class Database:
 
     def close(self):
         self.conn.close()
-

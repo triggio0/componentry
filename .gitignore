@@ -1,0 +1,12 @@
+# python
+__pycache__/
+
+# macOS
+.DS_Store
+
+# written by the app
+exports/
+backups/
+
+# your components: the app creates an empty one if it is missing
+catalogue.db

@@ -26,24 +26,20 @@ BOOL_COLS = {"smd", "polarized"}
 
 
 def format_si(value, unit="", digits=3):
-    """4700 -> '4.7kΩ', 1e-7 -> '100nF', 0.02 -> '20mA'."""
+    """4700 -> '4.7 kΩ', 1e-7 -> '100 nF', 0.02 -> '20 mA'."""
     if value == 0:
         return f"0{unit}"
     sign = "-" if value < 0 else ""
     v = float(f"{abs(value):.{digits}g}")
-    factor, prefix = 0, 0
     for factor, prefix in SI_STEPS:
         if v >= factor * (1 - 1e-9):
             break
     return f"{sign}{v / factor:.{digits}g} {prefix}{unit}"
 
 def format_entries(entries):
-    out = []
-    for row in entries:
-        out.append(format_entry(row))
-    return out
+    return [format_entry(entry) for entry in entries]
 
-def format_entry(entry)->dict[str, str]:
+def format_entry(entry) -> dict[str, str]:
     new = {}
     for name, val in entry.items():
         if val is None:
@@ -131,6 +127,7 @@ def printed(entry, *names) -> list[str]:
 
 
 class Pages:
-    def __init__(self, tuple):
-        self.left, self.right = tuple
+    """The windows of the two open pages."""
+    def __init__(self, left, right):
+        self.left, self.right = left, right
         self.h, self.w = self.left.getmaxyx()

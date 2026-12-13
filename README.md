@@ -1,6 +1,1 @@
 # electronics-catalogue
-
-
-## Resistor
-
-- 

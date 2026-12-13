@@ -5,7 +5,7 @@ from ..helpers import printed
 class Capacitor(Section):
     def __init__(self, key, database, pages):
         super().__init__(key, database, pages)
-        self.columns = [("id", 5, 1), ("capacitance", 13, 3), ("voltage", 9, 4), ("type", 13, 5), 
+        self.columns = [("id", 5, 1), ("capacitance", 13, 3), ("voltage", 9, 4), ("type", 13, 5),
                         ("polarized", 11, 8), ("smd", 6, 7), ("package", 10, 6), ("notes", 20, 9), ("qty", 5, 2)]
         self.do_checks()
 
@@ -29,4 +29,3 @@ class Capacitor(Section):
             return f"{pf:.1f}".replace(".", "R")
         mantissa, exp = f"{pf:.1e}".split("e")
         return f"{mantissa.replace('.', '')}{int(exp) - 1}"
-

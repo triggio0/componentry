@@ -1,17 +1,14 @@
 import curses
-from rendering.helpers import draw_2d, safe_addstr
-from rendering.component_drawings import Drawing, get_drawing
+import textwrap
+from dataclasses import replace
 from database import Database
 from graphics.palette import Color
+from recognition import Match, complete_number, implied, part_names, recognize, section_of, standard_values
+from rendering.component_drawings import Drawing, get_drawing
+from rendering.helpers import draw_2d, safe_addstr
+from .draft import Draft
 from .helpers import format_entries, format_entry, edit_text, parse_value, \
                      BOOL_COLS, LARGE_WORDS, SECTION_NAMES, Pages
-from .draft import Draft
-from recognition import Match, complete_number, implied, part_names, recognize, section_of, standard_values
-from dataclasses import replace
-import logging
-import textwrap
-
-
 
 
 class Section:
@@ -19,6 +16,7 @@ class Section:
     ENTER_KEYS = (10, 13, curses.KEY_ENTER)
     is_cover = False            # True = the book is closed
     go_to: str | None = None    # set it to the key of a section to open that one
+    SEARCHBAR_TEXT_BASE = "press [s] to search for a component..."
     ART_VERTICAL_BIAS = 0.4     # 0 = right below the title, 1 = right above the datasheet
 
     # datasheet margins (also used by subclasses to place their art above it)
@@ -34,10 +32,8 @@ class Section:
         self.dirty = True
         self.large_word = LARGE_WORDS[key]
 
-        # self.rows = []      # list of tuples/dicts from the database
         self.columns = []   # (header, min width, priority (1 is highest)) - order is as visualized
         self.selected_entry = 0
-        self.last_selected_entry = 1
         self.selected_col = ""
         self._last_col = ""
         self.scroll = 0
@@ -47,14 +43,12 @@ class Section:
         self.select_col_command = 0 # +1/-1 next/previous, 0 do nothing
         self.enter = False
         self.typing = False
-        
 
         # output of update()
         self.header_distrib = []
         self.all_entries = []
         self.sorting_col = "id"
         self.reversed_sort = False
-        self.SEARCHBAR_TEXT_BASE = "press [s] to search for a component..."
         self.searchbar_buffer = ""
 
         # for datasheet
@@ -79,13 +73,8 @@ class Section:
         self._utf8 = b""        # incomplete non-ASCII character (they arrive one byte at a time)
 
     def do_checks(self):
-        if not self.columns: return
-        try:
-            local_column_names = {col[0] for col in self.columns}
-            db_column_names = set(self.database.columns(self.key))
-            if local_column_names != db_column_names:
-                raise Exception(f"column names do not correspond to database values for section {self.key}")
-        except KeyError: pass
+        if {name for name, _, _ in self.columns} != set(self.database.columns(self.key)):
+            raise Exception(f"column names do not correspond to database values for section {self.key}")
 
     @property
     def captures_keys(self):
@@ -350,9 +339,8 @@ class Section:
         self.table_y, self.table_x = (UPPER_BORDER, SIDES_BORDER)
 
     def _generate_searchbar_sizing(self, page):
-        UPPER_BORDER, SIDES_BORDER, HEIGHT = (1, 1, 3)
-        page_h, page_w = page.getmaxyx()
-        self.searchbar_h, self.searchbar_w = (HEIGHT, page_w - 2*SIDES_BORDER)
+        UPPER_BORDER, SIDES_BORDER = (1, 1)
+        self.searchbar_w = page.getmaxyx()[1] - 2*SIDES_BORDER
         self.searchbar_y, self.searchbar_x = (UPPER_BORDER, SIDES_BORDER)
 
 # ___ DRAWING _____________________________________________
@@ -366,8 +354,6 @@ class Section:
         self.draw_title(pages.left)
         self.draw_art(pages.left)
         self.draw_datasheet(pages.left)
-        self.draw_left_extras(pages.left)
-        self.draw_datasheet(pages.left)
         self.draw_buttons(pages.left)
 
         self.draw_searchbar(pages.right)
@@ -375,10 +361,7 @@ class Section:
         self.dirty = False
 
     def draw_title(self, win):
-        lage_section_name_lines = self.large_word["text"].splitlines()
-        # large_word_h, large_word_w = (len(lage_section_name_lines), len(lage_section_name_lines[0]))
-        large_word_y, large_word_x = (1, 1)
-        draw_2d(win, large_word_y, large_word_x, lage_section_name_lines)
+        draw_2d(win, 1, 1, self.large_word["text"].splitlines())
 
     def draw_art(self, win):
         self._art_bottom = 0
@@ -420,7 +403,7 @@ class Section:
             self.scroll = max(0, min(self.scroll, max(0, n_entries - capacity)))
 
         x = self.table_x
-        for i, (name, width) in enumerate(self.header_distrib): 
+        for i, (name, width) in enumerate(self.header_distrib):
             if self.selected_col == name: color = Color.HEADER_SELECTED
             else: color = Color.HEADER
 
@@ -432,7 +415,6 @@ class Section:
             x += width + 1
         safe_addstr(win, self.table_y + 1, self.table_x, "─" * self.table_w)
 
-        color = Color.ROW_EVEN if self.scroll % 2 == 0 else Color.ROW_ODD
         for i in range(self.scroll, min(self.scroll + capacity, n_entries)):
             color = Color.ROW_EVEN if i % 2 == 0 else Color.ROW_ODD
             if i == self.selected_entry and self.action != "add":
@@ -666,13 +648,12 @@ class Section:
             hints.insert(1, ("s", "edit search"))
         return hints + [("esc", "quit")]
 
-
 # ___ LOGIC / HELPERS _____________________________________
     def _get_column_distribution(self, table_width):
         order_of_importance = sorted(self.columns, key=lambda x: x[2])
 
         available_w = table_width + 1
-        visualized_columns: list[str] = [] 
+        visualized_columns: list[str] = []
         largest_size = 0
         for column in order_of_importance:
             cost = column[1] + 1
@@ -687,18 +668,18 @@ class Section:
         extra = available_w - (to_distribute_each * len(visualized_columns))
         extra_already_assigned = False
 
-        final_ditrib: list[tuple[str, int]] = [] # (name, width)
+        distribution: list[tuple[str, int]] = [] # (name, width)
         for column in self.columns:
             if column[0] not in visualized_columns:
                 continue
 
             if column[1] == largest_size and not extra_already_assigned:
                 extra_already_assigned = True
-                final_ditrib.append((column[0], column[1] + to_distribute_each + extra))
+                distribution.append((column[0], column[1] + to_distribute_each + extra))
             else:
-                final_ditrib.append((column[0], column[1] + to_distribute_each))
+                distribution.append((column[0], column[1] + to_distribute_each))
 
-        return final_ditrib
+        return distribution
 
     def _fit(self, text, width, ellipsis="..."):
         text = str(text)
@@ -787,7 +768,6 @@ class Section:
             self.reversed_sort = not self.reversed_sort
         self.enter = False
 
-
         search = self.searchbar_buffer or None
         self.all_entries = format_entries(
             self.database.get_entries(self.key, search, self.sorting_col, self.reversed_sort)
@@ -846,9 +826,7 @@ class Section:
             self.selected_col = col_names[i]
         self.select_col_command = 0
 
-
-    
-    def handle_section_keypress(self, keypress): return False
+# ___ FOR THE SUBCLASSES __________________________________
     def on_leave(self): ...     # another section is about to be opened
 
     # the drawing (entry: the component, formatted as in the table; {} if there is none)
@@ -863,4 +841,3 @@ class Section:
         return False
     def _handle_art_key(self, key): ...     # only if _art_editable()
     def _art_hints(self): return []
-    def draw_left_extras(self, win): ...

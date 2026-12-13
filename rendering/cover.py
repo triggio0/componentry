@@ -15,7 +15,6 @@ FOOTER_H = len(FOOTER) + 2          # with an empty row above and one below
 NARROWER = 10                       # columns less than a page, only because it looks better
 MIN_W = 25                          # not narrower than this, if the page isn't either
 SIDE_W = 2                          # columns of the pages visible on the right of the cover
-BELOW_H = 3                         # rows of the pages visible under it
 
 
 def _front_size(book_win) -> tuple[int, int]:

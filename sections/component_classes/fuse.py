@@ -8,5 +8,4 @@ class Fuse(Section):
         self.do_checks()
 
     def drawing_name(self, entry):
-        if entry.get("type") == "resettable": return "disc"
-        return "axial" if entry.get("package") == "axial" else "fuse"
+        return "fuse"

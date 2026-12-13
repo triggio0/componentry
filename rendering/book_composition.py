@@ -1,7 +1,7 @@
 import curses
 import tomllib
 from pathlib import Path
-from .helpers import safe_addstr, draw_transparent, draw_2d
+from .helpers import draw_2d, safe_addstr
 
 ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "book_art.toml"
 
@@ -19,7 +19,7 @@ def generate_book_window(stdscr):
     if book_h < MIN_BOOK_H: invalid_size(stdscr)
     if book_w < MIN_BOOK_W: invalid_size(stdscr)
     return curses.newwin(book_h, book_w, book_y, book_x)
-    
+
 def generate_tabs_window(book_win):
     book_h, book_w = book_win.getmaxyx()
     tabs_h, tabs_w = (book_h - 2 - 5, 6) # set tabs_w =5 for 3 tabs, =6 for 4
@@ -28,7 +28,6 @@ def generate_tabs_window(book_win):
 
 def generate_pages_windows(book_win):
     book_h, book_w = book_win.getmaxyx()
-    book_centerline = book_w//2
     page_h, page_w = (book_h - 6, (book_w - 24)//2 ) # 5 (left pages) + 5 (right pages) + 1 (right padding) + 13 (center)
     l_page_y, l_page_x = (1, 6)
     r_page_y, r_page_x = (1, 6 + page_w + 11)
@@ -44,8 +43,10 @@ def invalid_size(stdscr):
 
 def load_book_art():
     with open(ART_PATH, "rb") as f:
-            return tomllib.load(f)
+        return tomllib.load(f)
 BOOK_ART = load_book_art()
+TAB_LINES = BOOK_ART["tab"]["text"].splitlines()
+
 def draw_book(win: curses.window):
     win_height, win_width = win.getmaxyx()
     win_width -= 1 # remove this line if 3 tabs are being used
@@ -78,14 +79,9 @@ def draw_book(win: curses.window):
             safe_addstr(win, start[0] + i, start[1], line)
             # todo: add color
 
-def load_tab_art():
-    with open(ART_PATH, "rb") as f:
-        return tomllib.load(f)["tab"]["text"].splitlines()
-TAB_LINES = load_tab_art()
 def draw_tabs(win: curses.window, current_sect: int, SECTIONS):
     MAX_VISIBLE = 4
 
-    
     n = len(SECTIONS)
     if not 0 <= current_sect < n:
         raise ValueError(f"draw_tabs: invalid current_sect {current_sect}")
@@ -113,4 +109,3 @@ def draw_tabs(win: curses.window, current_sect: int, SECTIONS):
         label = SECTIONS[current_sect + i]
         for row, ch in enumerate(label):
             safe_addstr(win, y + 1 + row, x + 1, ch)
-
