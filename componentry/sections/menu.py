@@ -1,8 +1,8 @@
 import textwrap
 from dataclasses import dataclass
 from typing import Callable
-from graphics.palette import Color
-from rendering.helpers import safe_addstr
+from ..graphics.palette import Color
+from ..rendering.helpers import safe_addstr
 
 
 @dataclass

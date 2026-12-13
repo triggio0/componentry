@@ -5,8 +5,7 @@ from .helpers import draw_2d, safe_addstr
 
 ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "book_art.toml"
 
-MIN_BOOK_H = 10
-MIN_BOOK_W = 10
+MIN_SCREEN_H, MIN_SCREEN_W = (15, 36)     # smaller than this there is no space for the pages
 
 
 def generate_book_window(stdscr):
@@ -16,8 +15,6 @@ def generate_book_window(stdscr):
     book_h, book_w = (std_h - (UPPER_BORDER + LOWER_BORDER), std_w - 2*SIDES_BORDER)
     book_y, book_x = (UPPER_BORDER, SIDES_BORDER)
     if book_w % 2 == 1: book_w -=1
-    if book_h < MIN_BOOK_H: invalid_size(stdscr)
-    if book_w < MIN_BOOK_W: invalid_size(stdscr)
     return curses.newwin(book_h, book_w, book_y, book_x)
 
 def generate_tabs_window(book_win):
@@ -36,8 +33,14 @@ def generate_pages_windows(book_win):
     return (l_page_win, r_page_win)
 
 
-def invalid_size(stdscr):
-    safe_addstr(stdscr, 0, 0, "Terminal too small")
+def screen_too_small(stdscr) -> bool:
+    h, w = stdscr.getmaxyx()
+    return h < MIN_SCREEN_H or w < MIN_SCREEN_W
+
+def draw_too_small(stdscr):
+    stdscr.erase()
+    safe_addstr(stdscr, 0, 0, "Terminal too small: make it larger")
+    safe_addstr(stdscr, 1, 0, "[esc] quit")
     stdscr.noutrefresh()
 
 

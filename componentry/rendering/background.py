@@ -2,7 +2,7 @@
 import curses
 import random
 from functools import lru_cache
-from graphics.palette import Color
+from ..graphics.palette import Color
 from .helpers import safe_addstr
 
 ENABLED = True

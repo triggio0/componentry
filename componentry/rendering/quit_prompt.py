@@ -1,5 +1,5 @@
 import curses
-from graphics.palette import Color
+from ..graphics.palette import Color
 from .helpers import safe_addstr
 
 QUESTION = "are you sure?"

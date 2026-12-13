@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "componentry"
+version = "0.1.0"
+description = "A catalogue of electronic components that looks like a book, in the terminal"
+readme = "README.md"
+authors = [{ name = "triggio0" }]
+requires-python = ">=3.11"
+dependencies = ["windows-curses; platform_system == 'Windows'"]     # elsewhere it's part of Python
+
+[project.scripts]
+componentry = "componentry.main:run"
+
+[project.urls]
+Repository = "https://github.com/triggio0/electronics-catalogue"
+
+[tool.hatch.build.targets.sdist]
+include = ["componentry"]

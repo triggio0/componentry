@@ -1,12 +1,12 @@
 import curses
-from rendering.book_composition import generate_book_window, generate_tabs_window, generate_pages_windows, draw_book, draw_tabs
-from rendering.background import fill_background, draw_around_book
-from rendering.cover import draw_cover, cover_shift
-from rendering.page_turn import PageTurn
-from rendering.quit_prompt import QuitPrompt
-from sections.base import Pages
-from sections.all_sections import SECTION_CLASSES, create_section
-from database import Database
+from .rendering.book_composition import generate_book_window, generate_tabs_window, generate_pages_windows, draw_book, draw_tabs
+from .rendering.background import fill_background, draw_around_book
+from .rendering.cover import draw_cover, cover_shift
+from .rendering.page_turn import PageTurn
+from .rendering.quit_prompt import QuitPrompt
+from .sections.base import Pages
+from .sections.all_sections import SECTION_CLASSES, create_section
+from .database import Database
 
 
 class Application:

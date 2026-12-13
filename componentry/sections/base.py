@@ -1,11 +1,11 @@
 import curses
 import textwrap
 from dataclasses import replace
-from database import Database
-from graphics.palette import Color
-from recognition import Match, complete_number, implied, part_names, recognize, section_of, standard_values
-from rendering.component_drawings import Drawing, get_drawing
-from rendering.helpers import draw_2d, safe_addstr
+from ..database import Database
+from ..graphics.palette import Color
+from ..recognition import Match, complete_number, implied, part_names, recognize, section_of, standard_values
+from ..rendering.component_drawings import Drawing, get_drawing
+from ..rendering.helpers import draw_2d, safe_addstr
 from .draft import Draft
 from .helpers import format_entries, format_entry, edit_text, parse_value, \
                      BOOL_COLS, LARGE_WORDS, SECTION_NAMES, Pages

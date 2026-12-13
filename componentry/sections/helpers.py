@@ -2,7 +2,7 @@ import math
 import re
 import tomllib
 from pathlib import Path
-from database import parse_quantity
+from ..database import parse_quantity
 
 
 SECTION_NAMES = {       # in the order of the index

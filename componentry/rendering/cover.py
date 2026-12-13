@@ -2,8 +2,8 @@
 opens, the front cover turns around the spine and becomes the left page (see PageTurn)."""
 import curses
 import textwrap
-from graphics.palette import Color
-from sections.helpers import LARGE_WORDS
+from ..graphics.palette import Color
+from ..sections.helpers import LARGE_WORDS
 from .component_drawings import get_drawing
 from .helpers import draw_2d, safe_addstr
 

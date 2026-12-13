@@ -2,7 +2,7 @@
 asks for one by name (get_drawing) and can pass it some details, such as the colors of the bands."""
 import tomllib
 from pathlib import Path
-from graphics.palette import Color
+from ..graphics.palette import Color
 from .helpers import draw_2d, draw_transparent, safe_addstr
 
 ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "components_art.toml"

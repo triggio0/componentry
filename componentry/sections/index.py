@@ -1,9 +1,9 @@
 import curses
 from datetime import date
-import transfer
-from graphics.palette import Color
-from rendering.component_drawings import get_drawing
-from rendering.helpers import safe_addstr
+from .. import transfer
+from ..graphics.palette import Color
+from ..rendering.component_drawings import get_drawing
+from ..rendering.helpers import safe_addstr
 from .base import Section
 from .helpers import SECTION_NAMES
 from .menu import Menu, Option, TextInput, wrap_lines
@@ -108,10 +108,10 @@ class Index(Section):
         self.message = (message, Color.BASE)
 
     def _export_csv(self):
-        self._back_to_tools(f"saved in {transfer.short_path(transfer.export_csv(self.database))}/")
+        self._back_to_tools(f"saved in {transfer.full_path(transfer.export_csv(self.database))}/")
 
     def _export_db(self):
-        self._back_to_tools(f"saved as {transfer.short_path(transfer.export_db(self.database))}")
+        self._back_to_tools(f"saved as {transfer.full_path(transfer.export_db(self.database))}")
 
     def _choose_csv(self):
         self._choose_file("Import .csv", transfer.csv_sources(), self._open_csv, "a .csv file, or a folder of them")
@@ -170,7 +170,7 @@ class Index(Section):
 
     def _import_csv(self, changes, delete_missing=False):
         saved = transfer.import_csv(self.database, changes, delete_missing)
-        self._back_to_tools(f"imported. The previous catalogue is in {transfer.short_path(saved)}")
+        self._back_to_tools(f"imported. The previous catalogue is in {transfer.full_path(saved)}")
 
     def _preview_db(self, path):
         sections = transfer.read_db(path)
@@ -182,7 +182,7 @@ class Index(Section):
 
     def _import_db(self, sections):
         saved = transfer.import_db(self.database, sections)
-        self._back_to_tools(f"imported. The previous catalogue is in {transfer.short_path(saved)}")
+        self._back_to_tools(f"imported. The previous catalogue is in {transfer.full_path(saved)}")
 
 # ___ DRAWING _____________________________________________
     def draw(self, pages):

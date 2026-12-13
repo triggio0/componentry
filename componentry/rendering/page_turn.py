@@ -1,7 +1,7 @@
 import curses
 import re
 import time
-from graphics.palette import Color
+from ..graphics.palette import Color
 from .background import fill_background
 from .cover import cover_narrower
 from .helpers import safe_addstr

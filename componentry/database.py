@@ -1,8 +1,8 @@
-import sqlite3
-from pathlib import Path
 import re
+import sqlite3
+from .paths import DATA_DIR
 
-DB_PATH = Path(__file__).resolve().parent / "catalogue.db"
+DB_PATH = DATA_DIR / "catalogue.db"
 
 SCHEMAS = {
     "res": [("resistance", "REAL"),
@@ -127,6 +127,7 @@ def _cond(col, op, v):
 
 class Database:
     def __init__(self, path=DB_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         for section, extra in SCHEMAS.items():

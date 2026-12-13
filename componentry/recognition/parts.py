@@ -3,8 +3,8 @@ import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from database import SCHEMAS
-from sections.helpers import edit_text, parse_value
+from ..database import SCHEMAS
+from ..sections.helpers import edit_text, parse_value
 from . import codes, families
 
 DATA_PATH = Path(__file__).resolve().parent / "data"

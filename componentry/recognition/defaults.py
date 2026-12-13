@@ -2,7 +2,7 @@
 import re
 import tomllib
 from functools import lru_cache
-from sections.helpers import UNITS
+from ..sections.helpers import UNITS
 from .parts import DATA_PATH
 
 # what a number alone can stand for, most likely first: in a capacitance 47 = 47 pF, 47 nF, 47 µF

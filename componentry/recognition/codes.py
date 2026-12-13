@@ -4,7 +4,7 @@
 The entry points are at the end: read_whole and read_words. The values are numbers or, for text
 columns, text."""
 import re
-from database import parse_quantity
+from ..database import parse_quantity
 
 CHIP_SIZES = {"0201", "0402", "0603", "0805", "1206", "1210", "1812", "2010", "2220", "2512"}
 METRIC_SIZES = {"0603": "0201", "1005": "0402", "1608": "0603", "2012": "0805", "3216": "1206", "3225": "1210",

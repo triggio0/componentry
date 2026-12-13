@@ -1,4 +1,4 @@
-from database import parse_quantity
+from ...database import parse_quantity
 from ..base import Section
 from ..helpers import printed
 

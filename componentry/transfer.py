@@ -9,12 +9,12 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from database import COMMON, SCHEMAS, Database
-from sections.helpers import SECTION_NAMES, edit_text, parse_value
+from .database import COMMON, SCHEMAS, Database
+from .paths import DATA_DIR
+from .sections.helpers import SECTION_NAMES, edit_text, parse_value
 
-APP_DIR = Path(__file__).resolve().parent
-EXPORTS = APP_DIR / "exports"
-BACKUPS = APP_DIR / "backups"
+EXPORTS = DATA_DIR / "exports"
+BACKUPS = DATA_DIR / "backups"
 
 # what can go wrong with a file: the message is for the user
 ERRORS = (OSError, sqlite3.Error, csv.Error, ValueError)
@@ -41,19 +41,24 @@ def _free_path(folder: Path, suffix="") -> Path:
     return path
 
 def short_path(path: Path) -> str:
-    """Relative to the app, if it's inside of it."""
-    return str(path.relative_to(APP_DIR)) if path.is_relative_to(APP_DIR) else str(path)
+    """Relative to the folder of the catalogue, if it's inside of it."""
+    return str(path.relative_to(DATA_DIR)) if path.is_relative_to(DATA_DIR) else str(path)
+
+def full_path(path: Path) -> str:
+    """To find it outside of the app: '~/componentry/exports/2026-12-13.db'."""
+    home = Path.home()
+    return str(Path("~") / path.relative_to(home)) if path.is_relative_to(home) else str(path)
 
 def typed_path(text: str) -> Path:
     """A path typed, or dragged into the terminal (which adds quotes or backslashes)."""
     text = text.strip()
-    path = APP_DIR / Path(text).expanduser()
+    path = DATA_DIR / Path(text).expanduser()
     if not path.exists():
         if len(text) > 1 and text[0] == text[-1] and text[0] in "'\"":
             text = text[1:-1]
         else:
             text = re.sub(r"\\(.)", r"\1", text)
-        path = APP_DIR / Path(text).expanduser()
+        path = DATA_DIR / Path(text).expanduser()
     return path
 
 def _files(folder: Path, suffix: str) -> list[Path]:
