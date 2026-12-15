@@ -16,7 +16,7 @@ class Draft:
     The cursor goes through the fields, the buttons and, if has_drawing() is true, the drawing.
     """
 
-    def __init__(self, texts: dict[str, str], autofill, suggest, tidy, has_drawing):
+    def __init__(self, texts: dict[str, str], autofill, suggest, tidy, has_drawing, defaults=()):
         self.initial = dict(texts)
         self.names = list(texts)
         self.pos = 0                    # index of the active field; then the buttons, the drawing
@@ -24,6 +24,7 @@ class Draft:
         self._suggest = suggest         # (field, what is being typed) -> list of texts
         self._tidy = tidy               # (field, text) -> text, when the cursor leaves the field
         self._has_drawing = has_drawing     # a function: it can depend on the texts
+        self._defaults = set(defaults)      # fields whose initial text is replaced by what is typed
 
         self._typed = {name: text for name, text in texts.items() if text}
         self._forget_deducible()
@@ -46,6 +47,7 @@ class Draft:
                       for name in self.names}
 
     def set_text(self, name, text):
+        self._defaults.discard(name)
         self._typed[name] = text
         self._fill()
         # emptied, and there was nothing to refuse: as if it had never been typed
@@ -88,6 +90,11 @@ class Draft:
         self.pos = self.names.index(name)
         self._enter_field()
 
+    def go_to_buttons(self):
+        self._leave_field()
+        self.pos = len(self.names)
+        self._enter_field()
+
     def _enter_field(self):
         self._find_suggestions("")      # nothing typed yet: all of them
 
@@ -98,7 +105,8 @@ class Draft:
 
 # ___ ACTIVE FIELD ________________________________________
     def type(self, ch):
-        self.set_typed(self.texts[self.field] + ch)
+        before = "" if self.field in self._defaults else self.texts[self.field]
+        self.set_typed(before + ch)
 
     def backspace(self):
         self.set_typed(self.texts[self.field][:-1])

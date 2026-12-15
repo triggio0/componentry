@@ -17,6 +17,7 @@ class Section:
     is_cover = False            # True = the book is closed
     go_to: str | None = None    # set it to the key of a section to open that one
     SEARCHBAR_TEXT_BASE = "press [s] to search for a component..."
+    ADD_DEFAULTS = {"qty": "1"}  # what is already written in the fields of a new component
     ART_VERTICAL_BIAS = 0.4     # 0 = right below the title, 1 = right above the datasheet
 
     # datasheet margins (also used by subclasses to place their art above it)
@@ -165,7 +166,7 @@ class Section:
         elif key == curses.KEY_RIGHT:
             self._change_field(1)
         elif key in self.ENTER_KEYS:
-            self._handle_draft_movement(curses.KEY_DOWN)
+            self._go_to_confirm()
         elif key in self.BACKSPACE_KEYS:
             self.draft.backspace()
         elif 32 <= key <= 126:
@@ -194,6 +195,10 @@ class Section:
         elif key in (curses.KEY_UP, curses.KEY_BTAB):
             self.draft.move(-1)
         self.button = 0
+
+    def _go_to_confirm(self):
+        self.draft.go_to_buttons()
+        self.button = self._buttons().index("confirm")
 
     def _utf8_char(self, byte) -> str:
         """The character that this byte completes, "" if the rest is still to come."""
@@ -228,14 +233,17 @@ class Section:
             self.button = self._buttons().index("cancel")   # so a double [enter] deletes nothing
             return
 
-        fields = [col for col in self.database.columns(self.key) if col != "id"]
+        fields = self._datasheet_order(col for col in self.database.columns(self.key) if col != "id")
+        defaults = {}
         if name == "add":
+            defaults = self.ADD_DEFAULTS
             fields = [self.code_field, *(col for col in fields if col != self.code_field)]
-            texts = {col: "" for col in fields}
+            texts = {col: defaults.get(col, "") for col in fields}
         else:
             entry = self.database.get_entry(self.key, self._target_id)
             texts = {col: edit_text(col, entry[col]) for col in fields}
-        self.draft = Draft(texts, self._autofill, self._suggestions, self._tidy, self._art_editable)
+        self.draft = Draft(texts, self._autofill, self._suggestions, self._tidy, self._art_editable,
+                           defaults)
         self.button = 0
 
     def _end_action(self):
@@ -254,7 +262,9 @@ class Section:
     def _confirm_draft(self):
         types = self.database.column_types(self.key)
         names = [name for name in self.draft.names if name in types]
-        if not any(self.draft.texts[name].strip() for name in names):
+        # when adding, the defaults are always there: they don't count
+        defaults = self.ADD_DEFAULTS if self.action == "add" else {}
+        if not any(self.draft.texts[name].strip() for name in names if name not in defaults):
             self.error = "fill in at least one field"
             return
 
@@ -622,7 +632,7 @@ class Section:
                 if self._art_editable():
                     return [("↑", "back to fields"), ("↓", "drawing"), ("esc", "cancel")]
                 return [("↑↓", "back to fields"), ("esc", "cancel")]
-            hints = [("enter", "next"), ("esc", "cancel")]
+            hints = [("enter", "done"), ("esc", "cancel")]
             if self.draft.pos == 0 and self._art_editable():   # the drawing is right above
                 hints.insert(0, ("↑", "drawing"))
             if self.draft.field == "qty":
@@ -701,7 +711,13 @@ class Section:
         if self.selected_entry != -1:
             self.last_selected_entry = self.selected_entry
         self.last_selected_entry = max(0, min(self.last_selected_entry, n - 1))
-        return self.all_entries[self.last_selected_entry]
+        entry = self.all_entries[self.last_selected_entry]
+        return {name: entry[name] for name in self._datasheet_order(entry)}
+
+    @staticmethod
+    def _datasheet_order(names) -> list[str]:
+        """As in the database, but the notes at the end."""
+        return sorted(names, key=lambda name: name == "notes")
 
     def _art_entry(self):
         """The entry to draw. While adding/editing the typed texts are normalized like in the

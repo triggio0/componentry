@@ -5,7 +5,7 @@ from .helpers import draw_2d, safe_addstr
 
 ART_PATH = Path(__file__).resolve().parent.parent / "graphics" / "book_art.toml"
 
-MIN_SCREEN_H, MIN_SCREEN_W = (15, 36)     # smaller than this there is no space for the pages
+MIN_SCREEN_H, MIN_SCREEN_W = (30, 50)     # smaller than this there is no space for the pages
 
 
 def generate_book_window(stdscr):
